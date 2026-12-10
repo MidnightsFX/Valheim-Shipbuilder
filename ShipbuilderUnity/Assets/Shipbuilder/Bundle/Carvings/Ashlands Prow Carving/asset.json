@@ -1,0 +1,279 @@
+{
+  "name": "Ashlands Prow Carving",
+  "id": "ashlands-prow-carving",
+  "publisher": "AssetForge",
+  "created": "2026-12-10T03:29:59Z",
+  "description": "A carved wooden ship's figurehead: a tall S-curved neck rising from a flat square foot into a fierce dragon head with two horns sweeping back, the head a third of the total height, with a spiked crest of seven fins down the back of the neck and orange cracks in the wood, in charred black-brown wood.",
+  "class": "static_prop",
+  "style": "valheim",
+  "tags": [
+    "ashlands",
+    "figurehead",
+    "forge",
+    "prow",
+    "shipbuilder",
+    "static prop"
+  ],
+  "height_m": 4.6,
+  "triangles": {
+    "LOD0": 2936,
+    "LOD1": 1426,
+    "LOD2": 722,
+    "Collider": 96
+  },
+  "variants": [
+    {
+      "name": "base",
+      "fbx": "AshlandsProwCarving.fbx",
+      "glb": "AshlandsProwCarving.glb",
+      "material": "M_AshlandsProwCarving",
+      "base_color": "Textures/AshlandsProwCarving_BaseColor.png"
+    }
+  ],
+  "files": {
+    "blend": "AshlandsProwCarving.blend",
+    "preview": "AshlandsProwCarving_preview.png",
+    "normal": "Textures/AshlandsProwCarving_Normal.png"
+  },
+  "material": {
+    "kind": "texture",
+    "name": "M_AshlandsProwCarving",
+    "normal": "Textures/AshlandsProwCarving_Normal.png",
+    "filter": "bilinear",
+    "smoothness": 0.15,
+    "metallic": 0.0,
+    "texture_size": 1024,
+    "note": "One material per variant: its own base colour texture and the shared normal map (tangent space, OpenGL +Y)."
+  },
+  "lods": {
+    "LOD0": "full",
+    "LOD1": "about 50%",
+    "LOD2": "about 25%",
+    "Collider": "convex hull, for a mesh collider; not for rendering"
+  },
+  "engines": [
+    "unity",
+    "godot",
+    "unreal"
+  ],
+  "rig": null,
+  "clips": [],
+  "licences": [
+    {
+      "id": "birefnet",
+      "name": "BiRefNet (ZhengPeng7), Comfy-Org repackage",
+      "licence": "MIT",
+      "url": "https://huggingface.co/Comfy-Org/BiRefNet",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "blender",
+      "name": "Blender",
+      "licence": "GPL-2.0-or-later",
+      "url": "https://www.blender.org/about/license/",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "dinov3",
+      "name": "DINOv3 image encoder (dino_v3_L_naf_fp32, used by TRELLIS.2 and Pixal3D)",
+      "licence": "DINOv3 License",
+      "url": "https://ai.meta.com/resources/models-and-libraries/dinov3-license/",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "flux-ae",
+      "name": "FLUX.1 [schnell] autoencoder (ae.safetensors, used by Z-Image Turbo)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/black-forest-labs/FLUX.1-schnell",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen-edit-angles",
+      "name": "Qwen-Image-Edit-2511 Multiple-Angles LoRA (fal)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen-edit-lightning",
+      "name": "Qwen-Image-Edit-2511 Lightning 4-step LoRA (lightx2v)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen-image-edit-2511",
+      "name": "Qwen-Image-Edit 2511 (fp8mixed), Comfy-Org repackage",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-Edit_ComfyUI",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen-image-vae",
+      "name": "Qwen-Image VAE",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen2.5-vl-7b",
+      "name": "Qwen2.5-VL-7B text encoder (Qwen-Image-Edit)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen3-4b",
+      "name": "Qwen3-4B text encoder (Z-Image Turbo)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Qwen/Qwen3-4B",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "trellis2",
+      "name": "TRELLIS.2-4B, Comfy-Org repackage (native ComfyUI nodes)",
+      "licence": "MIT",
+      "url": "https://huggingface.co/Comfy-Org/TRELLIS.2",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "z-image-turbo",
+      "name": "Z-Image Turbo",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+      "checked": "2026-11-19"
+    }
+  ],
+  "usable_in": {
+    "noncommercial": "yes",
+    "commercial": "yes",
+    "mods": "yes",
+    "packs": "yes",
+    "summary": "Usable in: noncommercial, commercial, mods, packs. Made with AI models; raw AI output may not be protected by copyright."
+  },
+  "ai": {
+    "level": "generated",
+    "concept": "AI-generated image (Z-Image Turbo), edited with Qwen-Image-Edit where recorded",
+    "mesh": "AI-generated from the concept (TRELLIS.2), then reduced in Blender by script",
+    "texture": "baked in Blender from the AI-generated mesh's colours (TRELLIS.2), matched to the concept's colours and painted over (crevices, worn edges) by script",
+    "disclosure": "3D model generated with AI (TRELLIS.2 from a Z-Image Turbo concept), reduced and painted by AssetForge scripts in Blender, with human review at each stage."
+  },
+  "realistic_depiction": false,
+  "human_work": [
+    {
+      "at": "2026-12-10T00:14:04Z",
+      "stage": "01_concept",
+      "version": "v001",
+      "decision": "approve",
+      "pick": "B",
+      "notes": "",
+      "by": "user"
+    },
+    {
+      "at": "2026-12-10T00:24:01Z",
+      "stage": "01_concept",
+      "version": "v002",
+      "decision": "pick",
+      "pick": "B",
+      "notes": "",
+      "by": "agent:ClaudeShipbuilder"
+    },
+    {
+      "at": "2026-12-10T00:26:13Z",
+      "stage": "02_model",
+      "version": "v001",
+      "decision": "approve",
+      "pick": null,
+      "notes": "S-neck, horns, open jaw and spiked crest came through; the orange cracks are faint in the mesh colour, to check after paint.",
+      "by": "agent:ClaudeShipbuilder"
+    },
+    {
+      "at": "2026-12-10T00:27:46Z",
+      "stage": "02_model",
+      "version": "v001",
+      "decision": "approve",
+      "pick": null,
+      "notes": "taken to 03_gameready v001",
+      "by": "agent:ClaudeShipbuilder"
+    },
+    {
+      "at": "2026-12-10T00:29:06Z",
+      "stage": "03_gameready",
+      "version": "v001",
+      "decision": "approve",
+      "pick": null,
+      "notes": "",
+      "by": "agent:ClaudeShipbuilder"
+    },
+    {
+      "at": "2026-12-10T00:35:08Z",
+      "stage": "03_gameready",
+      "version": "v001",
+      "decision": "approve",
+      "pick": null,
+      "notes": "taken to 04_paint v001",
+      "by": "agent:ClaudeShipbuilder"
+    },
+    {
+      "at": "2026-12-10T03:29:50Z",
+      "stage": "04_paint",
+      "version": "v001",
+      "decision": "pick",
+      "pick": "base",
+      "notes": "published to C:\\Users\\carls\\Documents\\projects\\GameDev Resources\\Custom\\Ashlands Prow Carving",
+      "by": "user"
+    },
+    {
+      "at": "2026-12-10T03:29:52Z",
+      "stage": "04_paint",
+      "version": "v001",
+      "decision": "pick",
+      "pick": "C",
+      "notes": "",
+      "by": "user"
+    }
+  ],
+  "brief": {
+    "name": "Ashlands Prow Carving",
+    "prompt": "A carved wooden ship's figurehead: a tall S-curved neck rising from a flat square foot into a fierce dragon head with two horns sweeping back, the head a third of the total height, with a spiked crest of seven fins down the back of the neck and orange cracks in the wood, in charred black-brown wood.",
+    "class": "static_prop",
+    "style": "valheim",
+    "height_m": 4.6,
+    "budget_triangles": 3000,
+    "profile": "mod",
+    "project": "C:\\Users\\carls\\Documents\\projects\\Valheim_Stuff\\Shipbuilder",
+    "project_name": "Shipbuilder",
+    "engine": "valheim",
+    "engine_version": "6000.0.75f1",
+    "render_pipeline": "",
+    "signoff": {
+      "concept": "user",
+      "model": "agent",
+      "gameready": "agent",
+      "paint": "user",
+      "rig": "agent",
+      "animate": "user",
+      "package": "user"
+    },
+    "profile_source": "detected",
+    "requested_by": "agent:ClaudeShipbuilder",
+    "tags": [
+      "shipbuilder",
+      "figurehead",
+      "prow",
+      "ashlands"
+    ],
+    "gdres_request": null
+  },
+  "forge": {
+    "workspace": "/projects/AssetForge/work/ashlands-prow-carving",
+    "stages": {
+      "01_concept": "v002",
+      "02_model": "v001",
+      "03_gameready": "v001",
+      "04_paint": "v001",
+      "07_package": "v001"
+    },
+    "paint_version": "v001"
+  }
+}

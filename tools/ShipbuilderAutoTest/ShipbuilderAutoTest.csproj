@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Development-only BepInEx plugin: Shipbuilder's in-game checks, run by the shared ValheimAutoTest harness
+    (..\..\..\ValheimAutoTest, a sibling of this repo), which starts the game, loads the character and world, runs
+    these steps, writes summary.txt and quits. Not part of Shipbuilder.sln and never shipped. Run it with:
+
+      ..\..\..\ValheimAutoTest\Start-ValheimTest.ps1 -TestProfile ShipbuilderAuto -Character sbtest -World SBAutoTest
+          -Plugin ..\..\Shipbuilder\bin\Debug\net48\Shipbuilder.dll, bin\Debug\net48\ShipbuilderAutoTest.dll
+
+    Adding -Players 2 (a hosted world) or -Dedicated windows -Players 2 with another world runs the two-player
+    steps instead (MpSteps.cs). The first run adds -CreateFrom Modtest to make the test profile. The steps reach the mod's internals
+    directly: Shipbuilder lets this assembly see them (InternalsVisibleTo in its AssemblyInfo.cs).
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>ShipbuilderAutoTest</AssemblyName>
+    <RootNamespace>ShipbuilderAutoTest</RootNamespace>
+    <LangVersion>10</LangVersion>
+    <Deterministic>true</Deterministic>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <ValheimAutoTestDir Condition="'$(ValheimAutoTestDir)' == ''">$(MSBuildThisFileDirectory)..\..\..\ValheimAutoTest\</ValheimAutoTestDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Only for the game, Unity and BepInEx references JotunnLib's props wire up. -->
+    <PackageReference Include="JotunnLib" Version="2.30.3" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="YamlDotNet" Version="16.3.0" PrivateAssets="all" ExcludeAssets="runtime" />
+    <!-- Not copied: the harness and the mod are plugins of their own and go into their own folders in the profile. -->
+    <ProjectReference Include="$(ValheimAutoTestDir)ValheimAutoTest.csproj" Private="false" />
+    <ProjectReference Include="..\..\Shipbuilder\Shipbuilder.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemDefinitionGroup>
+    <Reference>
+      <Private>false</Private>
+    </Reference>
+  </ItemDefinitionGroup>
+
+</Project>

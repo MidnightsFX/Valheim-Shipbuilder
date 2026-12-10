@@ -1,0 +1,11 @@
+**0.1.0**
+- First version: ship tiers for every biome, set up in a config file.
+- Build ships piece by piece on a slipway from any tier's pieces, then launch and sail them with friends.
+- A wooden slipway, and a great stone slipway for the biggest ships, which launched ships slide down into the water.
+- Haul a ship back onto its slipway to change it.
+- Cargo barrels for every tier share one hold on a launched ship and keep their cargo when it is hauled out.
+- Taking a ship apart gives back everything it was built from, and a sunk ship leaves some of its materials and all its cargo in floating crates.
+- Ships built from Ashlands or Deep North pieces are safe in Ashlands water.
+- Bigger ships have a deck that rises into the bow and stern, walkways along the sides, a raised helm, and a bow carving to hold on to.
+- Up to three masts on the longest ships, each growing with its ship, rigged down to the sides and styled by its tier.
+- Bold trim along every ship's top edge, and from the Black Forest on a carved figure in the ship's own wood on a solid stem at every bow and stern, its own for each tier.

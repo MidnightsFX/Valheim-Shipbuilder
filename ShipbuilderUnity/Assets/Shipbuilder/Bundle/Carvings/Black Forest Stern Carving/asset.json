@@ -1,0 +1,269 @@
+{
+  "name": "Black Forest Stern Carving",
+  "id": "black-forest-stern-carving",
+  "publisher": "AssetForge",
+  "created": "2026-12-10T03:31:15Z",
+  "description": "A carved wooden ship's stern post: a squared post rising from a flat square foot and curling backward at the top into a spiral scroll of two turns with a round carved knob at its centre, and two bronze bands studded with nails just above the foot, in warm tan wood.",
+  "class": "static_prop",
+  "style": "valheim",
+  "tags": [
+    "black forest",
+    "forge",
+    "shipbuilder",
+    "static prop",
+    "stern",
+    "sternpost"
+  ],
+  "height_m": 1.0,
+  "triangles": {
+    "LOD0": 2800,
+    "LOD1": 1310,
+    "LOD2": 664,
+    "Collider": 96
+  },
+  "variants": [
+    {
+      "name": "base",
+      "fbx": "BlackForestSternCarving.fbx",
+      "glb": "BlackForestSternCarving.glb",
+      "material": "M_BlackForestSternCarving",
+      "base_color": "Textures/BlackForestSternCarving_BaseColor.png"
+    }
+  ],
+  "files": {
+    "blend": "BlackForestSternCarving.blend",
+    "preview": "BlackForestSternCarving_preview.png",
+    "normal": "Textures/BlackForestSternCarving_Normal.png"
+  },
+  "material": {
+    "kind": "texture",
+    "name": "M_BlackForestSternCarving",
+    "normal": "Textures/BlackForestSternCarving_Normal.png",
+    "filter": "bilinear",
+    "smoothness": 0.15,
+    "metallic": 0.0,
+    "texture_size": 1024,
+    "note": "One material per variant: its own base colour texture and the shared normal map (tangent space, OpenGL +Y)."
+  },
+  "lods": {
+    "LOD0": "full",
+    "LOD1": "about 50%",
+    "LOD2": "about 25%",
+    "Collider": "convex hull, for a mesh collider; not for rendering"
+  },
+  "engines": [
+    "unity",
+    "godot",
+    "unreal"
+  ],
+  "rig": null,
+  "clips": [],
+  "licences": [
+    {
+      "id": "birefnet",
+      "name": "BiRefNet (ZhengPeng7), Comfy-Org repackage",
+      "licence": "MIT",
+      "url": "https://huggingface.co/Comfy-Org/BiRefNet",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "blender",
+      "name": "Blender",
+      "licence": "GPL-2.0-or-later",
+      "url": "https://www.blender.org/about/license/",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "dinov3",
+      "name": "DINOv3 image encoder (dino_v3_L_naf_fp32, used by TRELLIS.2 and Pixal3D)",
+      "licence": "DINOv3 License",
+      "url": "https://ai.meta.com/resources/models-and-libraries/dinov3-license/",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "flux-ae",
+      "name": "FLUX.1 [schnell] autoencoder (ae.safetensors, used by Z-Image Turbo)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/black-forest-labs/FLUX.1-schnell",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen-edit-angles",
+      "name": "Qwen-Image-Edit-2511 Multiple-Angles LoRA (fal)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen-edit-lightning",
+      "name": "Qwen-Image-Edit-2511 Lightning 4-step LoRA (lightx2v)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen-image-edit-2511",
+      "name": "Qwen-Image-Edit 2511 (fp8mixed), Comfy-Org repackage",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-Edit_ComfyUI",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen-image-vae",
+      "name": "Qwen-Image VAE",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen2.5-vl-7b",
+      "name": "Qwen2.5-VL-7B text encoder (Qwen-Image-Edit)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "qwen3-4b",
+      "name": "Qwen3-4B text encoder (Z-Image Turbo)",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Qwen/Qwen3-4B",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "trellis2",
+      "name": "TRELLIS.2-4B, Comfy-Org repackage (native ComfyUI nodes)",
+      "licence": "MIT",
+      "url": "https://huggingface.co/Comfy-Org/TRELLIS.2",
+      "checked": "2026-11-19"
+    },
+    {
+      "id": "z-image-turbo",
+      "name": "Z-Image Turbo",
+      "licence": "Apache-2.0",
+      "url": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+      "checked": "2026-11-19"
+    }
+  ],
+  "usable_in": {
+    "noncommercial": "yes",
+    "commercial": "yes",
+    "mods": "yes",
+    "packs": "yes",
+    "summary": "Usable in: noncommercial, commercial, mods, packs. Made with AI models; raw AI output may not be protected by copyright."
+  },
+  "ai": {
+    "level": "generated",
+    "concept": "AI-generated image (Z-Image Turbo), edited with Qwen-Image-Edit where recorded",
+    "mesh": "AI-generated from the concept (TRELLIS.2), then reduced in Blender by script",
+    "texture": "baked in Blender from the AI-generated mesh's colours (TRELLIS.2), matched to the concept's colours and painted over (crevices, worn edges) by script",
+    "disclosure": "3D model generated with AI (TRELLIS.2 from a Z-Image Turbo concept), reduced and painted by AssetForge scripts in Blender, with human review at each stage."
+  },
+  "realistic_depiction": false,
+  "human_work": [
+    {
+      "at": "2026-12-10T00:11:02Z",
+      "stage": "01_concept",
+      "version": "v001",
+      "decision": "approve",
+      "pick": "A",
+      "notes": "",
+      "by": "user"
+    },
+    {
+      "at": "2026-12-10T00:19:16Z",
+      "stage": "01_concept",
+      "version": "v002",
+      "decision": "pick",
+      "pick": "A",
+      "notes": "",
+      "by": "agent:ClaudeShipbuilder"
+    },
+    {
+      "at": "2026-12-10T00:19:41Z",
+      "stage": "02_model",
+      "version": "v001",
+      "decision": "approve",
+      "pick": null,
+      "notes": "",
+      "by": "user"
+    },
+    {
+      "at": "2026-12-10T00:27:25Z",
+      "stage": "02_model",
+      "version": "v001",
+      "decision": "approve",
+      "pick": null,
+      "notes": "taken to 03_gameready v001",
+      "by": "agent:ClaudeShipbuilder"
+    },
+    {
+      "at": "2026-12-10T00:29:05Z",
+      "stage": "03_gameready",
+      "version": "v001",
+      "decision": "approve",
+      "pick": null,
+      "notes": "",
+      "by": "agent:ClaudeShipbuilder"
+    },
+    {
+      "at": "2026-12-10T00:32:55Z",
+      "stage": "03_gameready",
+      "version": "v001",
+      "decision": "approve",
+      "pick": null,
+      "notes": "taken to 04_paint v001",
+      "by": "agent:ClaudeShipbuilder"
+    },
+    {
+      "at": "2026-12-10T03:31:09Z",
+      "stage": "04_paint",
+      "version": "v001",
+      "decision": "pick",
+      "pick": "A",
+      "notes": "",
+      "by": "user"
+    }
+  ],
+  "brief": {
+    "name": "Black Forest Stern Carving",
+    "prompt": "A carved wooden ship's stern post: a squared post rising from a flat square foot and curling backward at the top into a spiral scroll of two turns with a round carved knob at its centre, and two bronze bands studded with nails just above the foot, in warm tan wood.",
+    "class": "static_prop",
+    "style": "valheim",
+    "height_m": 1.0,
+    "budget_triangles": 3000,
+    "profile": "mod",
+    "project": "C:\\Users\\carls\\Documents\\projects\\Valheim_Stuff\\Shipbuilder",
+    "project_name": "Shipbuilder",
+    "engine": "valheim",
+    "engine_version": "6000.0.75f1",
+    "render_pipeline": "",
+    "signoff": {
+      "concept": "user",
+      "model": "agent",
+      "gameready": "agent",
+      "paint": "user",
+      "rig": "agent",
+      "animate": "user",
+      "package": "user"
+    },
+    "profile_source": "detected",
+    "requested_by": "agent:ClaudeShipbuilder",
+    "tags": [
+      "shipbuilder",
+      "sternpost",
+      "stern",
+      "black forest"
+    ],
+    "gdres_request": null
+  },
+  "forge": {
+    "workspace": "/projects/AssetForge/work/black-forest-stern-carving",
+    "stages": {
+      "01_concept": "v002",
+      "02_model": "v001",
+      "03_gameready": "v001",
+      "04_paint": "v001"
+    },
+    "paint_version": "v001"
+  }
+}
