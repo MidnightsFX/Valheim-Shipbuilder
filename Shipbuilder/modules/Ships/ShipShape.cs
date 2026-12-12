@@ -33,6 +33,11 @@ namespace Shipbuilder.modules.Ships {
         internal readonly List<ClimbSpot> Climbs = new List<ClimbSpot>();
         internal readonly List<TurretSpot> Turrets = new List<TurretSpot>();
         internal readonly CatapultSpot? Catapult;
+        // By the tier whose wood they are, with their tint.
+        internal readonly List<(int level, Color color, List<OarSpot> spots, Mesh mesh)> Oars = new List<(int, Color, List<OarSpot>, Mesh)>();
+        internal readonly List<(RampSpot spot, List<Part>[] leaves)> Ramps = new List<(RampSpot, List<Part>[])>();
+        internal readonly List<(Vector3 head, BoxShape box)> Hitches = new List<(Vector3, BoxShape)>();
+        internal readonly List<(OarSpot spot, BoxShape box)> Benches = new List<(OarSpot, BoxShape)>();
         internal readonly List<(PartRecord part, PartGeometry geometry)> Sails = new List<(PartRecord, PartGeometry)>();
         private int users;
 
@@ -65,10 +70,17 @@ namespace Shipbuilder.modules.Ships {
             foreach ((Mesh mesh, Material[] _) in Shields) {
                 Object.Destroy(mesh);
             }
+            foreach ((int _, Color _, List<OarSpot> _, Mesh mesh) in Oars) {
+                Object.Destroy(mesh);
+            }
+            foreach (Part part in Ramps.SelectMany(r => r.leaves).SelectMany(l => l)) {
+                Object.Destroy(part.Mesh);
+            }
         }
 
         private ShipShape(ShipModel model) {
             Dictionary<(MatKind kind, Color32 color, int level, bool light), MeshData> combined = new Dictionary<(MatKind, Color32, int, bool), MeshData>();
+            Dictionary<(int level, Color color), List<OarSpot>> oars = new Dictionary<(int, Color), List<OarSpot>>();
             List<(List<ShieldSpot> spots, int look, int level)> rows = new List<(List<ShieldSpot>, int, int)>();
             foreach (PartRecord part in model.Parts) {
                 PartGeometry g = PartBuilder.Build(model, part);
@@ -87,6 +99,23 @@ namespace Shipbuilder.modules.Ships {
                     Turrets.Add(turret);
                 }
                 Catapult = g.Catapult ?? Catapult;
+                if (g.Oars.Count > 0) {
+                    (int, Color) wood = (g.Level, g.Tint(MatKind.Dark));
+                    if (oars.TryGetValue(wood, out List<OarSpot> crew) == false) {
+                        oars[wood] = crew = new List<OarSpot>();
+                    }
+                    crew.AddRange(g.Oars);
+                    for (int i = 0; i < g.Oars.Count; i++) {
+                        Benches.Add((g.Oars[i], g.Boxes[i]));
+                    }
+                }
+                if (g.Ramp is RampSpot ramp) {
+                    Ramps.Add((ramp, g.Leaves.Select((leaf, k) => leaf.Meshes.Where(m => m.Value.Empty == false)
+                        .Select(m => new Part { Mesh = m.Value.ToMesh($"sb_ramp_{m.Key}", -ramp.Joint(k)), Kind = m.Key, Color = leaf.Tint(m.Key), Level = leaf.Level }).ToList()).ToArray()));
+                }
+                if (g.Hitch is Vector3 hitch) {
+                    Hitches.Add((hitch, g.Boxes[0]));
+                }
                 foreach (KeyValuePair<MatKind, MeshData> pair in g.Meshes.Where(m => m.Value.Empty == false)) {
                     (MatKind, Color32, int, bool) key = (pair.Key, g.Tint(pair.Key), g.Level, part.Def.IsLight);
                     if (combined.TryGetValue(key, out MeshData into) == false) {
@@ -97,7 +126,7 @@ namespace Shipbuilder.modules.Ships {
                 }
                 if (part.Def.Role == PartRole.Bow || part.Def.Role == PartRole.Stern || part.Def.Role == PartRole.Mast || part.Def.Role == PartRole.Helm) {
                     Boxes.AddRange(g.Boxes.Where(b => b.BuildOnly == false));
-                } else if (part.Def.OnDeck) {
+                } else if (part.Def.Stores) {
                     Stores.AddRange(g.Boxes);
                 }
             }
@@ -108,6 +137,7 @@ namespace Shipbuilder.modules.Ships {
                 Parts.Add(new Part { Mesh = mesh, Kind = pair.Key.kind, Color = pair.Key.color, Level = pair.Key.level, Light = pair.Key.light });
             }
             (Shields, LooseShields) = ShieldLooks.Join(rows);
+            Oars.AddRange(oars.Select(o => (o.Key.level, o.Key.color, o.Value, LiveOars.Join(o.Value))));
         }
 
         // Colliders for the hull between the bow and stern, in a few long slices rather than one set per
@@ -118,16 +148,18 @@ namespace Shipbuilder.modules.Ships {
             yield return new BoxShape { Center = new Vector3(0f, -keel * 0.5f, model.Mid), Size = new Vector3(keel, keel, length), Rotation = Quaternion.identity };
 
             int slices = Mathf.Clamp(Mathf.CeilToInt(length / 1.5f), 1, 12);
-            float step = length / slices;
+            List<float> cuts = model.Cut(Enumerable.Range(0, slices + 1).Select(i => model.KeelMin + i * length / slices).ToList());
             int[] splits = { 0, 3, 6, HullMath.SectionPoints - 1 };
-            Vector2[] ring = new Vector2[model.OutlinePoints];
-            for (int s = 0; s < slices; s++) {
-                float z0 = model.KeelMin + s * step;
-                float z1 = z0 + step;
+            Vector2[] whole = new Vector2[model.OutlinePoints];
+            for (int s = 1; s < cuts.Count; s++) {
+                float z0 = cuts[s - 1];
+                float z1 = cuts[s];
                 float zc = (z0 + z1) * 0.5f;
-                model.Outline(zc, ring);
+                model.Outline(zc, whole);
                 PartGeometry g = new PartGeometry();
                 foreach (float sx in new[] { 1f, -1f }) {
+                    bool open = model.Open(sx, zc);
+                    Vector2[] ring = open ? PartBuilder.Cut(whole, model.FloorAt(zc), false) : whole;
                     if (Covers(model, PartRole.Hull, zc)) {
                         for (int c = 1; c < splits.Length; c++) {
                             g.SectionBox(new Vector2(ring[splits[c - 1]].x * sx, ring[splits[c - 1]].y), new Vector2(ring[splits[c]].x * sx, ring[splits[c]].y), z0, z1, 0.12f);
@@ -138,15 +170,13 @@ namespace Shipbuilder.modules.Ships {
                         Vector2 top = ring[HullMath.SectionPoints];
                         g.SectionBox(new Vector2(tip.x * sx, tip.y), new Vector2(top.x * sx, top.y), z0, z1, 0.12f);
                     }
+                    if (open == false && Covers(model, PartRole.Rail, zc)) {
+                        Vector2 top = ring[ring.Length - 1];
+                        g.Box(new Vector3(sx * top.x, top.y + 0.25f, zc), new Vector3(0.12f, 0.5f, z1 - z0), Quaternion.identity);
+                    }
                 }
                 if (Covers(model, PartRole.Deck, zc)) {
                     PartBuilder.FloorBoxes(g, model, z0, z1, false);
-                }
-                if (Covers(model, PartRole.Rail, zc)) {
-                    Vector2 top = ring[ring.Length - 1];
-                    foreach (float sx in new[] { 1f, -1f }) {
-                        g.Box(new Vector3(sx * top.x, top.y + 0.25f, zc), new Vector3(0.12f, 0.5f, step), Quaternion.identity);
-                    }
                 }
                 foreach (BoxShape box in g.Boxes) {
                     yield return box;

@@ -93,7 +93,7 @@ namespace Shipbuilder.modules.Geometry {
                 List<float> ladders = Ladders.On(m, side);
                 for (float z = near - 3f; z <= near + 3f + 0.001f; z += Grid) {
                     if (Fits(m, z) == false || turrets.Any(t => Mathf.Abs(t.z - z) < t.clear + clear - 0.01f) || feet.Any(f => Mathf.Abs(f - z) < FootClearance)
-                        || lights.Any(l => Mathf.Abs(l - z) < clear) || ladders.Any(l => Mathf.Abs(l - z) < Ladders.Clearance(clear * 2f))) {
+                        || Oars.Near(m, z, clear + 0.1f) || m.Open(side, z, clear + 0.1f) || lights.Any(l => Mathf.Abs(l - z) < clear) || ladders.Any(l => Mathf.Abs(l - z) < Ladders.Clearance(clear * 2f))) {
                         continue;
                     }
                     TurretSpot spot = Spot(m, def.Shape, side, z);

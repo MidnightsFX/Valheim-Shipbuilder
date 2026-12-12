@@ -8,7 +8,7 @@ Build your own ships piece by piece, the way you build a house, and sail them wi
 
 1. **Lay it down.** Build a **Slipway** on a shore, from the hammer's Ship hull tab, then set a keel, ribs, a bow and a stern on it.
 2. **Plank it.** Fill in the hull, deck and side rails. The hull bends from rib to rib, so the ribs you pick shape the ship.
-3. **Fit it out.** Add masts, sails and a helm, then cargo, lanterns, shields, ladders, turrets or a catapult. Look at the slipway to see the ship's size, health and sail, and what is still missing.
+3. **Fit it out.** Add masts, sails and a helm, then cargo, lanterns, shields, ladders, oars, a docking ramp, turrets or a catapult. Look at the slipway to see the ship's size, health and sail, and what is still missing.
 4. **Launch it.** Hold **Use** on the slipway and the ship slides into the water as one vessel that everyone can sail.
 
 ![A ship going up on the slipway, from keel and ribs to launch](https://github.com/MidnightsFX/Valheim-Shipbuilder/blob/master/docs/images/building.jpg?raw=true)
@@ -23,7 +23,7 @@ Every biome from the Meadows to the Deep North has its own wood, metal, hull sha
 
 ## Aboard
 
-Sails fill with the wind and take the patterns and colours of your choice. Barrels and crates share one hold, and turrets shoot monsters with ammunition from it.
+Sails fill with the wind and take the patterns and colours of your choice. Barrels and crates share one hold, and turrets shoot monsters with ammunition from it. Oars pull when there is no wind to sail by, a ramp folds down to a dock for carts and animals, and a hitching post keeps them from sliding about at sea.
 
 | ![At the helm of a Plains ship](https://github.com/MidnightsFX/Valheim-Shipbuilder/blob/master/docs/images/helm.jpg?raw=true) | ![The deck of a Deep North ship, with turrets along its sides](https://github.com/MidnightsFX/Valheim-Shipbuilder/blob/master/docs/images/deck.jpg?raw=true) |
 | --- | --- |

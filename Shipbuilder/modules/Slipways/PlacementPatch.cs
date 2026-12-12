@@ -70,10 +70,13 @@ namespace Shipbuilder.modules.Slipways {
                     PartRecord alone = new PartRecord { Def = part.Def, Shape = part.Def.Shape };
                     part.Show(PartBuilder.Build(new ShipModel(new[] { alone }), alone), Vector3.zero, colliders: false);
                 }
+                if (part.Def.Stores == false) {
+                    Refuse(player, "$sb_msg_needslipway");
+                }
                 return;
             }
             Vector3 local = slipway.transform.InverseTransformPoint(ghost.transform.position);
-            Vector2? snapped = SnapOnDeck(slipway, part.Def, local.x, local.z, out string why);
+            Vector2? snapped = SnapOnDeck(slipway.Current, part.Def, local.x, local.z, out string why);
             Vector2 at = snapped ?? new Vector2(local.x, local.z);
             Preview(player, ghost, part, slipway, at.x, at.y);
             if (snapped == null) {
@@ -97,6 +100,7 @@ namespace Shipbuilder.modules.Slipways {
             string why;
             Vector2? snapped = part.Def.IsLight ? Lights.Snap(slipway.Current, aim, out why)?.Anchor
                 : part.Def.Role == PartRole.Ladder ? Ladders.Snap(slipway.Current, aim, out why)
+                : part.Def.Role == PartRole.Ramp ? Ramps.Snap(slipway.Current, part.Def, aim, out why)
                 : part.Def.Role == PartRole.Turret ? Turrets.Snap(slipway.Current, part.Def, aim, out why)
                 : Shields.Snap(slipway.Current, part.Def, aim, out why);
             Vector2 at = snapped ?? new Vector2(aim.x, aim.z);
@@ -271,18 +275,34 @@ namespace Shipbuilder.modules.Slipways {
                         why = "$sb_msg_mastcatapult";
                         return null;
                     }
+                    if (Ramps.Fouls(m, def, mast)) {
+                        why = "$sb_msg_rampfouled";
+                        return null;
+                    }
                     return mast;
                 case PartRole.Catapult:
                     return Catapults.Snap(m, def, raw, out why);
+                case PartRole.Oars:
+                    return Oars.Snap(m, raw, out why);
                 case PartRole.Helm:
                     if (m.Count(PartRole.Helm) > 0) {
                         why = "$sb_msg_onlyone";
                         return null;
                     }
-                    return Mathf.Clamp(Mathf.Round(raw / Grid) * Grid, m.KeelMin, m.KeelMax);
+                    float at = Mathf.Clamp(Mathf.Round(raw / Grid) * Grid, m.KeelMin, m.KeelMax);
+                    (float zMin, float zMax, float halfWidth) = Helms.Footprint(m, new PartRecord { Def = def, Shape = def.Shape, Z = at });
+                    if (Ramps.Lands(m, halfWidth, (zMin + zMax) * 0.5f, (zMax - zMin) * 0.5f) || Ramps.Lands(m, -halfWidth, (zMin + zMax) * 0.5f, (zMax - zMin) * 0.5f)) {
+                        why = "$sb_msg_noroom";
+                        return null;
+                    }
+                    return at;
                 case PartRole.Sail:
                     candidates.AddRange(m.Of(PartRole.Mast).Select(p => p.Z).Where(z => m.Of(PartRole.Sail).Any(s => Mathf.Abs(s.Z - z) < 0.05f) == false));
                     why = "$sb_msg_needmast";
+                    if (candidates.Count > 0) {
+                        candidates.RemoveAll(c => Ramps.Fouls(m, def, c));
+                        why = "$sb_msg_rampfouled";
+                    }
                     break;
             }
             if (candidates.Count == 0) {
@@ -292,18 +312,17 @@ namespace Shipbuilder.modules.Slipways {
             return candidates.OrderBy(c => Mathf.Abs(c - raw)).First();
         }
 
-        // Where on the deck a barrel or crate aimed at (x, z) may stand, or null with the reason it cannot: on the
-        // deck, inside the hull, and clear of the other barrels and crates, the masts and the helm.
-        internal static Vector2? SnapOnDeck(Slipway slipway, PartDef def, float x, float z, out string why) {
+        // Where on the deck a barrel, crate or hitching post aimed at (x, z) may stand, or null with the reason it
+        // cannot: on the deck, inside the hull, and clear of everything else that stands there.
+        internal static Vector2? SnapOnDeck(ShipModel m, PartDef def, float x, float z, out string why) {
             why = null;
-            ShipModel m = slipway.Current;
             if (m.Parts.Count >= ValConfig.MaxPartsPerShip.Value) {
                 why = "$sb_msg_partcap";
                 return null;
             }
             int most = m.HasKeel ? Stowage.Limit(m, def.Role) : 0;
             if (m.HasKeel && m.Count(def.Role) >= most) {
-                why = $"$sb_msg_storecap ({m.Count(def.Role)} / {most})";
+                why = $"{(def.Stores ? "$sb_msg_storecap" : "$sb_msg_hitchcap")} ({m.Count(def.Role)} / {most})";
                 return null;
             }
             z = Mathf.Round(z / Grid) * Grid;
@@ -320,13 +339,13 @@ namespace Shipbuilder.modules.Slipways {
             x = Mathf.Clamp(Mathf.Round(x / Grid) * Grid, -room, room);
             Vector2 at = new Vector2(x, z);
             bool ClearOfHelm(PartRecord helm) {
-                (float zMin, float zMax, float halfWidth) = PartBuilder.HelmFootprint(m, helm);
+                (float zMin, float zMax, float halfWidth) = Helms.Footprint(m, helm);
                 return Mathf.Abs(x) >= halfWidth + r - 0.01f || z <= zMin - r + 0.01f || z >= zMax + r - 0.01f;
             }
             if (m.Parts.Where(p => p.Def.OnDeck).All(p => Stowage.Clear(def, at, p.Def, new Vector2(p.X, p.Z))) == false
                 || m.Of(PartRole.Mast).All(p => Stowage.Gap(def, at, new Vector2(p.X, p.Z)) >= 0.3f - 0.01f) == false
                 || m.Of(PartRole.Catapult).All(c => Stowage.Gap(def, at, new Vector2(0f, c.Z)) >= Catapults.Radius(c.Shape) - 0.01f) == false
-                || m.Of(PartRole.Helm).All(ClearOfHelm) == false) {
+                || m.Of(PartRole.Oars).Any(o => Oars.Over(m, o, x, z, r)) || Ramps.Lands(m, x, z, r) || m.Of(PartRole.Helm).All(ClearOfHelm) == false) {
                 why = "$sb_msg_noroom";
                 return null;
             }

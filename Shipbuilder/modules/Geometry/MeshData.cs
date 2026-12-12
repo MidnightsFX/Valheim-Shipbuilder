@@ -37,10 +37,8 @@ namespace Shipbuilder.modules.Geometry {
 
         // Adds the quad a-b-c-d (in order around its edge) so that its front faces `outward`.
         public void Quad(int a, int b, int c, int d, Vector3 outward) {
-            Vector3 normal = Vector3.Cross(Vertices[b] - Vertices[a], Vertices[c] - Vertices[a]);
-            if (normal.sqrMagnitude < 1e-12f) {
-                normal = Vector3.Cross(Vertices[c] - Vertices[a], Vertices[d] - Vertices[a]);
-            }
+            // From its diagonals, as either half alone may have shrunk to a line that faces anywhere.
+            Vector3 normal = Vector3.Cross(Vertices[c] - Vertices[a], Vertices[d] - Vertices[b]);
             if (Vector3.Dot(normal, outward) >= 0f) {
                 Triangles.Add(a); Triangles.Add(b); Triangles.Add(c);
                 Triangles.Add(a); Triangles.Add(c); Triangles.Add(d);
@@ -217,6 +215,48 @@ namespace Shipbuilder.modules.Geometry {
             }
         }
 
+        // A board cut to the convex outline `side`, seen from the side as (z, y), and lying between x0 and x1. Its
+        // grain runs along `grain`.
+        public void Panel(IList<Vector2> side, float x0, float x1, Vector2 grain, float uvScale = 0.5f) {
+            Vector2 cross = Vector2.Perpendicular(grain);
+            Vector2 middle = Vector2.zero;
+            foreach (Vector2 p in side) {
+                middle += p / side.Count;
+            }
+            foreach (float x in new[] { x0, x1 }) {
+                int first = Vertices.Count;
+                foreach (Vector2 p in side) {
+                    Add(new Vector3(x, p.y, p.x), new Vector2(Vector2.Dot(p, grain), Vector2.Dot(p, cross)) * uvScale);
+                }
+                for (int i = 1; i + 1 < side.Count; i++) {
+                    Tri(first, first + i, first + i + 1, x == x0 ? Vector3.left : Vector3.right);
+                }
+            }
+            for (int i = 0; i < side.Count; i++) {
+                Vector2 a = side[i], b = side[(i + 1) % side.Count];
+                float u0 = Vector2.Dot(a, grain) * uvScale, u1 = Vector2.Dot(b, grain) * uvScale, v = (x1 - x0) * uvScale;
+                Vector2 outward = (a + b) * 0.5f - middle;
+                Quad(Add(new Vector3(x0, a.y, a.x), new Vector2(u0, 0f)), Add(new Vector3(x1, a.y, a.x), new Vector2(u0, v)),
+                    Add(new Vector3(x1, b.y, b.x), new Vector2(u1, v)), Add(new Vector3(x0, b.y, b.x), new Vector2(u1, 0f)), new Vector3(0f, outward.y, outward.x));
+            }
+        }
+
+        // The part of a convex outline on the side of the line through `at` that `keep` points to.
+        public static List<Vector2> Clip(List<Vector2> outline, Vector2 at, Vector2 keep) {
+            List<Vector2> cut = new List<Vector2>();
+            for (int i = 0; i < outline.Count; i++) {
+                Vector2 a = outline[i], b = outline[(i + 1) % outline.Count];
+                float da = Vector2.Dot(a - at, keep), db = Vector2.Dot(b - at, keep);
+                if (da >= 0f) {
+                    cut.Add(a);
+                }
+                if (da * db < 0f) {
+                    cut.Add(Vector2.Lerp(a, b, da / (da - db)));
+                }
+            }
+            return cut;
+        }
+
         public void Append(MeshData other, Vector3 offset) {
             int start = Vertices.Count;
             if (offset == Vector3.zero) {
@@ -269,6 +309,12 @@ namespace Shipbuilder.modules.Geometry {
         public readonly List<LightPoint> Lights = new List<LightPoint>();
         public readonly List<ShieldSpot> Shields = new List<ShieldSpot>();
         public ClimbSpot? Climb;
+        public readonly List<OarSpot> Oars = new List<OarSpot>();
+        public RampSpot? Ramp;
+        // Where ropes are tied to a hitching post.
+        public Vector3? Hitch;
+        // A docking ramp's leaves, raised: what swings down on a launched ship, kept apart from what stays.
+        public readonly List<PartGeometry> Leaves = new List<PartGeometry>();
         public TurretSpot? Turret;
         public CatapultSpot? Catapult;
         // The look chosen for the piece's shields or sail.
@@ -296,6 +342,16 @@ namespace Shipbuilder.modules.Geometry {
                 case MatKind.Ceramic: return Color.white;
                 default: return Wood;
             }
+        }
+
+        // Puts a ramp's raised leaves in with the rest, to be shown as one.
+        public void Close() {
+            foreach (PartGeometry leaf in Leaves) {
+                foreach (KeyValuePair<MatKind, MeshData> pair in leaf.Meshes) {
+                    Mesh(pair.Key).Append(pair.Value, Vector3.zero);
+                }
+            }
+            Leaves.Clear();
         }
 
         public MeshData Mesh(MatKind kind) {

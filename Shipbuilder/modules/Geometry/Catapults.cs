@@ -63,11 +63,11 @@ namespace Shipbuilder.modules.Geometry {
                 return null;
             }
             bool OverHelm(PartRecord helm) {
-                (float zMin, float zMax, float _) = PartBuilder.HelmFootprint(m, helm);
+                (float zMin, float zMax, float _) = Helms.Footprint(m, helm);
                 return z - r < zMax && z + r > zMin;
             }
             if (m.FloorHalfWidth(z) < r * 0.7f || m.Parts.Where(p => p.Def.OnDeck).Any(p => Stowage.Gap(p.Def, new Vector2(p.X, p.Z), new Vector2(0f, z)) < r)
-                || m.Of(PartRole.Helm).Any(OverHelm)) {
+                || m.Of(PartRole.Helm).Any(OverHelm) || Ramps.Lands(m, 0f, z, r) || m.Of(PartRole.Oars).Any(o => Mathf.Abs(o.Z - z) <= r + 0.3f)) {
                 why = "$sb_msg_noroom";
                 return null;
             }

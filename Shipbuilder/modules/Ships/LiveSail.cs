@@ -17,7 +17,7 @@ namespace Shipbuilder.modules.Ships {
 
         // The game's share of the push for a wind from dead astern, where a square sail is already full.
         private const float WindAstern = 0.7f;
-        // Ripples run slowly enough to be drawn this many seconds apart; only a sail being set or furled needs every frame.
+        // The cloth moves slowly enough to be drawn this many seconds apart; only a sail being set or furled needs every frame.
         private const float Interval = 1f / 30f;
 
         internal readonly Transform Pivot;
@@ -61,15 +61,15 @@ namespace Shipbuilder.modules.Ships {
             stale |= drop > 0f || air.Drop > 0f;
             bool moving = drop != air.Drop;
             air.Drop = drop;
-            float gust = 1f + (0.1f + 0.2f * strength) * (Mathf.PerlinNoise(seed, Time.time * 0.35f) - 0.5f);
-            float full = Mathf.Min(1f, drive / WindAstern) * Mathf.Lerp(0.25f, 1f, strength) * gust;
+            float gust = 1f + (0.3f + 0.2f * strength) * (Mathf.PerlinNoise(seed, Time.time * 0.5f) - 0.5f);
+            float full = Mathf.Min(1f, drive / WindAstern) * Mathf.Lerp(0.4f, 1f, Mathf.Sqrt(strength)) * gust;
             // A loose spring, so a sail that catches the wind fills past its shape and settles.
             dt = Mathf.Min(dt, 0.05f);
             filling += ((full - air.Fill) * 10f - filling * 3.5f) * dt;
             air.Fill = Mathf.Clamp(air.Fill + filling * dt, 0f, SailCloth.Fullest);
             air.Slack = Mathf.MoveTowards(air.Slack, drive > 0.01f ? 0f : Mathf.Lerp(0.3f, 1f, strength), dt * 0.8f);
             air.Lean = Mathf.MoveTowards(air.Lean, Vector3.Dot(wind, Pivot.right), dt * 0.8f);
-            air.Phase += Mathf.Lerp(2f, 7f, strength) * dt;
+            air.Phase += Mathf.Lerp(4f, 15f, strength) * dt;
             sinceShown += dt;
             if (stale && (moving || sinceShown >= Interval) && cloths.Exists(c => c.Shown.isVisible)) {
                 Show();

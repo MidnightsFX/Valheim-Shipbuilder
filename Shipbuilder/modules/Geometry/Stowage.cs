@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Shipbuilder.modules.Geometry {
 
-    // The sizes of barrels and crates and the room they take on a deck. A barrel is round; a crate is square and
-    // stands square to the ship.
+    // The sizes of what stands on a deck and the room it takes there. A barrel and a hitching post are round; a crate is
+    // square and stands square to the ship.
     internal static class Stowage {
         internal static readonly Vector3[] Faces = { Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
 
@@ -17,14 +17,17 @@ namespace Shipbuilder.modules.Geometry {
 
         internal static float CrateHeight(int level) => 0.7f + 0.05f * level;
 
-        // How far the piece reaches from its centre across the deck.
         // How many barrels, or crates, a ship may carry: set by the tier of its lowest-tier keel, like its size.
         internal static int Limit(ShipModel m, PartRole role) {
+            if (role == PartRole.Hitch) {
+                return Hitches.Limit(m);
+            }
             ShipTier tier = TierRegistry.Get(m.LimitShape.Level);
             return (role == PartRole.Crate ? tier.MaxCrates : tier.MaxBarrels) ?? 0;
         }
 
-        internal static float Reach(PartDef def) => def.Role == PartRole.Crate ? CrateHalf(def.TierLevel) : BarrelRadius(def.TierLevel);
+        // How far the piece reaches from its centre across the deck.
+        internal static float Reach(PartDef def) => def.Role == PartRole.Hitch ? Hitches.Radius : def.Role == PartRole.Crate ? CrateHalf(def.TierLevel) : BarrelRadius(def.TierLevel);
 
         // How far along the ship the deck must carry it either side of its centre. A barrel only needs the deck
         // under its middle, as it always has.

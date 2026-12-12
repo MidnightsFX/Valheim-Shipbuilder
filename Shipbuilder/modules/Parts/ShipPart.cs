@@ -9,8 +9,8 @@ namespace Shipbuilder.modules.Parts {
     // On every ship piece. A piece's shape depends on its neighbours (a hull plank follows the ribs on either
     // side of it), so the slipway it stands on rebuilds its meshes and colliders whenever the ship changes.
     // Looking at any piece of a ship on a slipway shows the slipway's stats and launches from there; a barrel
-    // or crate opens as the chest it is, on a slipway or on land, a shield row changes its shields' look, and a
-    // ladder climbs aboard.
+    // or crate opens as the chest it is, on a slipway or on land, a shield row changes its shields' look, a sail or
+    // the mast it hangs on changes the sail's, and a ladder climbs aboard.
     internal sealed class ShipPart : MonoBehaviour, Hoverable, Interactable {
         internal static readonly List<ShipPart> Instances = new List<ShipPart>();
         internal const string LookKey = "sb_look";
@@ -29,6 +29,7 @@ namespace Shipbuilder.modules.Parts {
         private Transform demister;
         private Transform shields;
         private Transform siege;
+        private Transform oars;
         private int shownLook;
         // A ladder's climb, in the piece's own frame.
         private ClimbSpot? climb;
@@ -63,6 +64,7 @@ namespace Shipbuilder.modules.Parts {
             demister = transform.Find(LightSources.DemisterName);
             shields = transform.Find(PartPrefabs.ShieldRoot);
             siege = transform.Find(SiegeLooks.RootName);
+            oars = transform.Find(PartPrefabs.OarRoot);
             live = Def != null && nview != null && nview.GetZDO() != null;
             if (live) {
                 Instances.Add(this);
@@ -72,6 +74,16 @@ namespace Shipbuilder.modules.Parts {
         }
 
         private bool Styled => shields != null || Def.Role == PartRole.Sail;
+
+        // The sail this piece is or, for a mast, carries: a big ship's sail hangs well out of reach of the deck.
+        private ShipPart Sail {
+            get {
+                if (Def.Role != PartRole.Mast) {
+                    return Def.Role == PartRole.Sail ? this : null;
+                }
+                return Instances.FirstOrDefault(p => p.Def.Role == PartRole.Sail && p.Slipway == Slipway && Utils.DistanceXZ(p.transform.position, transform.position) < 0.1f);
+            }
+        }
 
         // A player, this one or another, may change a shield row's or a sail's look or plate the planking; the
         // slipway then shows the new one.
@@ -118,6 +130,7 @@ namespace Shipbuilder.modules.Parts {
                 Destroy(mesh);
             }
             owned.Clear();
+            geometry.Close();
             Vector3 offset = -origin;
             foreach (KeyValuePair<MatKind, MeshFilter> pair in filters) {
                 Mesh mesh = geometry.Meshes.TryGetValue(pair.Key, out MeshData data) && data.Empty == false
@@ -131,6 +144,9 @@ namespace Shipbuilder.modules.Parts {
             }
             if (shields != null) {
                 ShieldLooks.Show(shields, geometry.Shields, geometry.Look, Def.TierLevel, offset, gameObject.layer);
+            }
+            if (oars != null) {
+                ShowOars(oars, geometry, offset);
             }
             climb = geometry.Climb?.Moved(offset);
             if (siege != null && geometry.Turret is TurretSpot turret) {
@@ -152,6 +168,25 @@ namespace Shipbuilder.modules.Parts {
             }
         }
 
+        // A pair of oars as they trail at rest, each an object of its own under `root`.
+        internal static void ShowOars(Transform root, PartGeometry geometry, Vector3 offset) {
+            for (int i = root.childCount; i < geometry.Oars.Count; i++) {
+                Transform oar = new GameObject("oar", typeof(MeshFilter), typeof(MeshRenderer)) { layer = root.gameObject.layer }.transform;
+                oar.SetParent(root, false);
+            }
+            for (int i = 0; i < root.childCount; i++) {
+                Transform oar = root.GetChild(i);
+                oar.gameObject.SetActive(i < geometry.Oars.Count);
+                if (i < geometry.Oars.Count) {
+                    OarSpot spot = geometry.Oars[i];
+                    oar.localPosition = spot.Pivot + offset;
+                    oar.localRotation = spot.Turn(spot.Trail, spot.Clear);
+                    oar.GetComponent<MeshFilter>().sharedMesh = Oars.Shared(spot);
+                    oar.GetComponent<MeshRenderer>().sharedMaterial = ShipMaterials.Get(MatKind.Dark, geometry);
+                }
+            }
+        }
+
         public string GetHoverText() {
             if (live && container != null) {
                 return container.GetHoverText();
@@ -160,8 +195,8 @@ namespace Shipbuilder.modules.Parts {
                 return Slipway.HoverText(false) + Localization.instance.Localize($"\n{ShieldLooks.Describe(Look, Def.TierLevel)}"
                     + "\n[<color=yellow><b>$KEY_Use</b></color>] $sb_shield_next   [<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] $sb_shield_recolour");
             }
-            if (live && Slipway != null && Def.Role == PartRole.Sail) {
-                return Slipway.HoverText(false) + Localization.instance.Localize($"\n{SailLooks.Describe(Look)}"
+            if (live && Slipway != null && Sail is ShipPart sail) {
+                return Slipway.HoverText(false) + Localization.instance.Localize($"\n{SailLooks.Describe(sail.Look)}"
                     + "\n[<color=yellow><b>$KEY_Use</b></color>] $sb_sail_next   [<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] $sb_sail_recolour");
             }
             if (live && Slipway != null && climb != null) {
@@ -181,8 +216,8 @@ namespace Shipbuilder.modules.Parts {
             if (live && container != null) {
                 return container.Interact(user, hold, alt);
             }
-            if (live && Slipway != null && Styled) {
-                return hold == false && Restyle(alt);
+            if (live && Slipway != null && (shields != null ? this : Sail) is ShipPart styled) {
+                return hold == false && styled.Restyle(alt);
             }
             if (live && Slipway != null && climb is ClimbSpot c) {
                 if (hold || alt || InReach(user) == false) {

@@ -45,7 +45,7 @@ namespace Shipbuilder.modules.Ships {
                 ComY = Mathf.Min(stats.Draft, 0.25f * stats.Depth),
                 Mass = Mathf.Clamp(stats.Weight, 300f, 6000f),
                 HelmZ = (helm?.Z ?? model.KeelMin) - center,
-                HelmSeatY = helm != null ? PartBuilder.HelmSeat(model, helm.Z) : model.FloorAt(model.KeelMin),
+                HelmSeatY = helm != null ? Helms.Seat(model, helm.Z) : model.FloorAt(model.KeelMin),
                 HasMast = mast != null,
                 MastZ = (mast?.Z ?? model.Mid) - center,
                 MastFloorY = model.FloorAt(mast?.Z ?? model.Mid),
@@ -124,7 +124,8 @@ namespace Shipbuilder.modules.Ships {
                 { "m_stearForceOffset", -Mathf.Max(1f, h.Length * 0.5f - 0.5f) },
                 { "m_stearForce", Mathf.Lerp(0.2f, 1f, size) },
                 { "m_stearVelForceFactor", Mathf.Lerp(0.15f, 0.8f, size) },
-                { "m_backwardForce", 0.2f },
+                // The water holds a ship back by the square of its speed.
+                { "m_backwardForce", 0.2f * stats.RowingSpeed * stats.RowingSpeed },
             };
         }
     }

@@ -15,7 +15,7 @@ namespace Shipbuilder.modules.Geometry {
         public float Slack;
         // The wind's push along the yard, -1 to 1, which carries the belly to that side.
         public float Lean;
-        // How far the ripples have run, in radians.
+        // How far the swells and ripples have run, in radians.
         public float Phase;
     }
 
@@ -25,8 +25,10 @@ namespace Shipbuilder.modules.Geometry {
     internal sealed class SailCloth {
         // The deepest a full sail bellies, its ripples reach and an empty one flaps, as shares of its width.
         private const float Belly = 0.22f;
-        private const float Ripple = 0.012f;
+        private const float Ripple = 0.018f;
         private const float Flap = 0.14f;
+        // The share of the belly that comes and goes as swells of wind roll down the cloth.
+        private const float Swell = 0.5f;
         // The fullest a gust fills a sail.
         internal const float Fullest = 1.1f;
         private const int Columns = 12, Rows = 14;
@@ -40,6 +42,7 @@ namespace Shipbuilder.modules.Geometry {
 
         private readonly float width, height, head, front;
         private readonly int look;
+        private readonly bool mirrored;
         private readonly float[] us, ws;
         private readonly Row[] hanging;
         // For each kind of cloth, the grid point and the face (1 forward, -1 aft) of each of its vertices.
@@ -47,9 +50,11 @@ namespace Shipbuilder.modules.Geometry {
 
         internal int Nodes => us.Length * ws.Length;
 
-        // `head` is the height of the yard's underside and `front` how far ahead of the mast the cloth hangs.
-        internal SailCloth(int look, float width, float height, float head, float front) {
+        // `head` is the height of the yard's underside and `front` how far ahead of the mast the cloth hangs. A
+        // `mirrored` sail wears the other way round, so two sails side by side are not worn alike.
+        internal SailCloth(int look, float width, float height, float head, float front, bool mirrored) {
             this.look = look;
+            this.mirrored = mirrored;
             this.width = width;
             this.height = height;
             this.head = head;
@@ -69,16 +74,16 @@ namespace Shipbuilder.modules.Geometry {
 
         private struct Column {
             public float U, Round, Pinch, Corner;
-            public Waves Waves;
+            public Waves Waves, Swells;
         }
 
         private struct Row {
             public bool IsRolled;
             public float Sin, Cos, Down, F, Deep, Middle;
-            public Waves Waves;
+            public Waves Waves, Swells;
         }
 
-        // Three ripples running down and across the sail, each a sine of a sum of an angle of its row and one of its
+        // Three waves running down and across the sail, each a sine of a sum of an angle of its row and one of its
         // column, kept apart so that no point needs a sine of its own.
         private struct Waves {
             private readonly float s1, c1, s2, c2, s3, c3;
@@ -114,6 +119,7 @@ namespace Shipbuilder.modules.Geometry {
                 Pinch = Mathf.Min(1f, 0.5f + 5f * Mathf.Min(u, 1f - u)) * (0.7f + 0.3f * Mathf.Abs(Mathf.Sin(Mathf.PI * Ties * u))),
                 Corner = Mathf.Pow(2f * u - 1f, 4f),
                 Waves = new Waves(3.8f * u - phase, 10.7f * u - 1.5f * phase, -8.2f * u - 0.6f * phase),
+                Swells = new Waves(1.9f * u - 0.45f * phase, -3.4f * u - 0.31f * phase, 5.1f * u - 0.7f * phase),
             };
         }
 
@@ -125,7 +131,7 @@ namespace Shipbuilder.modules.Geometry {
                 return new Row { IsRolled = true, Sin = Mathf.Sin(angle), Cos = Mathf.Cos(angle) };
             }
             float f = set.Hung > 0.001f ? down / set.Hung : 0f;
-            return new Row { Down = down, F = f, Deep = Mathf.Sin(0.8f * Mathf.PI * f), Middle = Mathf.Sin(Mathf.PI * f), Waves = new Waves(5.7f * f, -3.1f * f, 6.9f * f) };
+            return new Row { Down = down, F = f, Deep = Mathf.Sin(0.8f * Mathf.PI * f), Middle = Mathf.Sin(Mathf.PI * f), Waves = new Waves(5.7f * f, -3.1f * f, 6.9f * f), Swells = new Waves(3.6f * f, 2.2f * f, 4.7f * f) };
         }
 
         private Vector3 Point(in Column c, in Row r, in Set set, in Air air) {
@@ -137,10 +143,12 @@ namespace Shipbuilder.modules.Geometry {
                 return new Vector3(x, y - roll * r.Cos, z + roll * r.Sin);
             }
             float edge = 1f - c.Round;
-            float belly = set.Depth * (r.Deep * c.Round + 0.6f * r.Middle * edge);
+            // Swells only take from the belly, so the fullest one still keeps within Reach.
+            float full = 1f - Swell * (0.5f - 0.5f * Waves.Sum(r.Swells, c.Swells));
+            float belly = set.Depth * full * (r.Deep * c.Round + 0.6f * r.Middle * edge);
             // Always forward, as the mast is close behind; most at the free edges of a full sail, all over a slack one.
-            float ripple = set.Ripple * (0.5f + 0.5f * Waves.Sum(r.Waves, c.Waves)) * r.F * Mathf.Lerp(0.25f + 0.75f * edge, 1f, air.Slack) * (1f - c.Corner * r.F);
-            return new Vector3(x * (1f - set.Draw * r.Middle), y - roll - r.Down + set.Lift * r.F * r.F * c.Round, z + belly + ripple);
+            float ripple = set.Ripple * (0.5f + 0.5f * Waves.Sum(r.Waves, c.Waves)) * r.F * Mathf.Lerp(0.4f + 0.6f * edge, 1f, air.Slack) * (1f - c.Corner * r.F);
+            return new Vector3(x * (1f - set.Draw * r.Middle), y - roll - r.Down + set.Lift * full * full * r.F * r.F * c.Round, z + belly + ripple);
         }
 
         private Vector3 At(float u, float w, in Air air) {
@@ -186,8 +194,7 @@ namespace Shipbuilder.modules.Geometry {
         internal int Node(int kind, int vertex) => corners[kind][vertex].node;
 
         // Both faces of the sail at rest, `at` the foot of its mast. Each cell between the pattern's edges goes to the
-        // field's or the pattern's colour; the texture is laid out in metres, so its weave is as fine on the biggest
-        // sail as on the smallest.
+        // field's or the pattern's colour; the texture covers the whole sail once, so no patch or stain on it repeats.
         internal void Write(PartGeometry g, Vector3 at) {
             Vector3[] points = new Vector3[Nodes], normals = new Vector3[Nodes];
             Shape(Resting, points, normals, new Vector3[Nodes]);
@@ -200,7 +207,7 @@ namespace Shipbuilder.modules.Geometry {
                     int Vertex(int i, int j) {
                         int node = i * rows + j;
                         if (made.TryGetValue(node, out int index) == false) {
-                            index = mesh.Add(at + points[node] + normals[node] * side * HalfThickness, new Vector2(us[i] * width, (1f - ws[j]) * height));
+                            index = mesh.Add(at + points[node] + normals[node] * side * HalfThickness, new Vector2(mirrored ? 1f - us[i] : us[i], 1f - ws[j]));
                             mesh.Normals.Add(normals[node] * side);
                             of.Add((node, side));
                             made[node] = index;

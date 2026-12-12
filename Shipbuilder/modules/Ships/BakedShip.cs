@@ -31,8 +31,12 @@ namespace Shipbuilder.modules.Ships {
         private readonly List<Mesh> meshes = new List<Mesh>();
         private ShipShape shape;
         internal readonly List<LiveSail> Sails = new List<LiveSail>();
+        internal readonly List<LiveOars> Oars = new List<LiveOars>();
+        private ShipRamps docking;
         private readonly List<Brace> braces = new List<Brace>();
         private float sailPosition;
+
+        internal ShipRamps Docking => docking ??= GetComponent<ShipRamps>();
 
         // A unit rope from a point on a yard, in its pivot's frame, to the side, in the ship's.
         private sealed class Brace {
@@ -126,7 +130,7 @@ namespace Shipbuilder.modules.Ships {
 
         [HarmonyPatch(typeof(Ship), nameof(Ship.CustomFixedUpdate))]
         private static class SlidePatch {
-            private static bool Prefix(Ship __instance) => __instance.TryGetComponent(out BakedShip baked) == false || baked.Sliding == false;
+            private static bool Prefix(Ship __instance) => __instance.TryGetComponent(out BakedShip baked) == false || (baked.Sliding == false && baked.Docking.Moored == false);
         }
 
         private void OnDestroy() {
@@ -298,6 +302,25 @@ namespace Shipbuilder.modules.Ships {
                 ladder.AddComponent<BoxCollider>().size = size;
                 ladder.AddComponent<ShipLadder>().Climb = climb;
             }
+            foreach ((int level, Color color, List<OarSpot> spots, Mesh mesh) in shape.Oars) {
+                Oars.Add(new LiveOars(visual.transform, spots, mesh, ShipMaterials.Get(MatKind.Dark, color, level), new Vector3(Header.Beam + 13f, Header.Depth + 8f, Header.Length)));
+            }
+            foreach ((OarSpot spot, BoxShape box) in shape.Benches) {
+                AddBench(colliders.transform, spot, box);
+            }
+            foreach ((RampSpot spot, List<ShipShape.Part>[] leaves) in shape.Ramps) {
+                AddRamp(visual.transform, spot, leaves);
+            }
+            ShipHitches hitches = GetComponent<ShipHitches>();
+            foreach ((Vector3 head, BoxShape box) in shape.Hitches) {
+                GameObject post = new GameObject("sb_hitch") { layer = vehicle };
+                post.transform.SetParent(colliders.transform, false);
+                post.transform.localPosition = box.Center;
+                post.AddComponent<BoxCollider>().size = box.Size;
+                HitchPost hitch = post.AddComponent<HitchPost>();
+                hitch.Owner = hitches;
+                hitch.Index = hitches.Add(head);
+            }
             ShipGuns guns = GetComponent<ShipGuns>();
             foreach (TurretSpot turret in shape.Turrets) {
                 guns.AddTurret(visual.transform, turret, colliders.transform);
@@ -307,7 +330,7 @@ namespace Shipbuilder.modules.Ships {
             }
             AddHoldFast(model);
             PartRecord helm = model.Of(PartRole.Helm).FirstOrDefault();
-            float seat = helm != null ? PartBuilder.HelmSeat(model, helm.Z) : Header.HelmSeatY;
+            float seat = helm != null ? Helms.Seat(model, helm.Z) : Header.HelmSeatY;
             if (helm != null) {
                 PlaceHelm(seat, helm.Z - model.Center);
             }
@@ -321,6 +344,54 @@ namespace Shipbuilder.modules.Ships {
             SizeOnboard(Mathf.Max(top + 0.5f, seat + 2.2f));
             Destroy(roughDeck);
             Logger.LogDebug($"Built a launched ship from {model.Parts.Count} pieces: {shape.Parts.Count} meshes, {shape.Boxes.Count + shape.Stores.Count} colliders.");
+        }
+
+        // Each leaf hangs from the last at its joint and is solid to walk on. The first is the ship's side while it is
+        // up, so it is as thick as the side.
+        private void AddRamp(Transform parent, RampSpot spot, List<ShipShape.Part>[] leaves) {
+            const float side = 0.12f;
+            Transform[] pivots = new Transform[leaves.Length];
+            GameObject[] solid = new GameObject[leaves.Length];
+            for (int k = 0; k < leaves.Length; k++) {
+                pivots[k] = new GameObject("sb_ramp") { layer = parent.gameObject.layer }.transform;
+                pivots[k].SetParent(k == 0 ? parent : pivots[k - 1], false);
+                pivots[k].localPosition = spot.Joint(k) - (k == 0 ? Vector3.zero : spot.Joint(k - 1));
+                foreach (ShipShape.Part part in leaves[k]) {
+                    Show(pivots[k], part.Mesh, part.Kind, part.Color, part.Level, part.Mesh.name);
+                }
+                (float tread, float under) = Ramps.Depths(k);
+                solid[k] = new GameObject("sb_ramp_leaf") { layer = parent.gameObject.layer };
+                solid[k].transform.SetParent(pivots[k], false);
+                solid[k].transform.localPosition = spot.At(0f, spot.Leaf * 0.5f, k == 0 ? -side * 0.5f : (tread + under) * 0.5f) - spot.Joint(k);
+                solid[k].transform.localRotation = Ramps.LeafTurn(spot);
+                solid[k].AddComponent<BoxCollider>().size = Ramps.LeafSize(spot, k == 0 ? side : Ramps.Thickness);
+            }
+            Vector3 corner = spot.At(0f, spot.Leaf - 0.06f, 0.02f) - spot.Hinge;
+            ShipRamps ramps = Docking;
+            ramps.Add(spot, pivots, new[] { -1f, 1f }.Select(s => (ShipHitchRope.Make(parent), spot.At(s * (spot.Width * 0.5f + 0.02f), spot.Leaf - 0.06f, 0.06f), corner + spot.Along * (s * (spot.Width * 0.5f - 0.04f)))).ToArray());
+            foreach (GameObject leaf in solid) {
+                leaf.AddComponent<RampControl>().Init(ramps, ramps.Ramps[ramps.Ramps.Count - 1]);
+            }
+        }
+
+        // A rower's bench, which the crew sits on as on the game's own boats.
+        private static void AddBench(Transform parent, OarSpot spot, BoxShape box) {
+            GameObject go = new GameObject("sb_bench") { layer = parent.gameObject.layer };
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = box.Center;
+            go.AddComponent<BoxCollider>().size = box.Size;
+            Transform point = new GameObject("attach").transform;
+            point.SetParent(go.transform, false);
+            // Seated, a player's feet are this far below what they sit on.
+            point.localPosition = spot.Seat - Vector3.up * 0.53f - box.Center;
+            point.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            Chair chair = go.AddComponent<Chair>();
+            chair.m_name = "$sb_oarbench";
+            chair.m_attachAnimation = "attach_sitship";
+            chair.m_attachPoint = point;
+            chair.m_inShip = true;
+            chair.m_useDistance = 2.6f;
+            chair.m_detachOffset = new Vector3(0f, 0.7f, 0f);
         }
 
         private Mesh Own(MeshData data, string name, Vector3 offset = default) {
@@ -378,6 +449,9 @@ namespace Shipbuilder.modules.Ships {
         }
 
         private void LateUpdate() {
+            foreach (LiveOars oars in Oars) {
+                oars.Update(ship.GetSpeedSetting(), Docking.Ramps, Time.deltaTime);
+            }
             if (Sails.Count == 0) {
                 return;
             }

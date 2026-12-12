@@ -39,7 +39,7 @@ namespace Shipbuilder.modules.Geometry {
                     stream.CopyTo(bytes);
                     // Normal maps hold directions, not colours, so they must not be read as sRGB.
                     Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, true, name.EndsWith("_n")) {
-                        name = name, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4,
+                        name = name, wrapMode = name.StartsWith("sb_sail_") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4,
                     };
                     // Through Jotunn, which reaches ImageConversion by reflection: the module is built against a
                     // newer netstandard than this project can reference.
@@ -88,7 +88,7 @@ namespace Shipbuilder.modules.Geometry {
                 case MatKind.Rope: name = "sb_rope"; tiling = 8f; break;
                 // SlipwayGeometry maps stone faces in texture units already.
                 case MatKind.Stone: name = "sb_stone"; tiling = 1f; break;
-                // Sails are laid out in metres, a tile to the metre.
+                // A sail's texture covers it once.
                 case MatKind.Sail:
                 case MatKind.SailPattern: name = $"sb_sail_{SailCloth(level)}"; tiling = 1f; break;
                 default: return false;

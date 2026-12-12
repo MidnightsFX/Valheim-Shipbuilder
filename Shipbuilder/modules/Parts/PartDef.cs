@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Shipbuilder.modules.Parts {
 
-    internal enum PartRole : byte { Keel, Bow, Stern, Rib, Hull, Strake, Deck, Rail, Mast, Sail, Helm, Barrel, Crate, Lantern, MistLight, Shields, Ladder, Turret, Catapult }
+    internal enum PartRole : byte { Keel, Bow, Stern, Rib, Hull, Strake, Deck, Rail, Mast, Sail, Helm, Barrel, Crate, Lantern, MistLight, Shields, Ladder, Turret, Catapult, Oars, Ramp, Hitch }
 
     // One buildable ship piece: a role in one tier. Prefab names are saved in blueprints and in the world,
     // so they must never change.
@@ -23,12 +23,14 @@ namespace Shipbuilder.modules.Parts {
         // Keel, hull, strake, deck and rail pieces run along the keel and are their tier's segment length long.
         public bool IsSpan => Role == PartRole.Keel || Role == PartRole.Hull || Role == PartRole.Strake || Role == PartRole.Deck || Role == PartRole.Rail;
 
-        public bool OnDeck => Role == PartRole.Barrel || Role == PartRole.Crate;
+        public bool Stores => Role == PartRole.Barrel || Role == PartRole.Crate;
+
+        public bool OnDeck => Stores || Role == PartRole.Hitch;
 
         public bool IsLight => Role == PartRole.Lantern || Role == PartRole.MistLight;
 
         // Hangs from a mast, the bow, the helm or a side rather than standing in a slot along the keel.
-        public bool Hung => IsLight || Role == PartRole.Shields || Role == PartRole.Ladder || Role == PartRole.Turret;
+        public bool Hung => IsLight || Role == PartRole.Shields || Role == PartRole.Ladder || Role == PartRole.Turret || Role == PartRole.Ramp;
 
         // Stands off the centre line, so the ship keeps how far across it stands.
         public bool FreeX => OnDeck || Hung;
@@ -59,12 +61,13 @@ namespace Shipbuilder.modules.Parts {
                 foreach ((string key, float share) in RibWidths) {
                     Add(new PartDef { PrefabName = $"SB_Rib_{tier}_{key}", Role = PartRole.Rib, TierLevel = level, WidthShare = share, WidthKey = key });
                 }
-                foreach (PartRole role in new[] { PartRole.Hull, PartRole.Strake, PartRole.Deck, PartRole.Rail, PartRole.Mast, PartRole.Sail, PartRole.Helm, PartRole.Barrel, PartRole.Crate, PartRole.Lantern, PartRole.MistLight, PartRole.Shields, PartRole.Ladder }) {
+                foreach (PartRole role in new[] { PartRole.Hull, PartRole.Strake, PartRole.Deck, PartRole.Rail, PartRole.Mast, PartRole.Sail, PartRole.Helm, PartRole.Barrel, PartRole.Crate, PartRole.Lantern, PartRole.MistLight, PartRole.Shields, PartRole.Ladder, PartRole.Oars, PartRole.Hitch }) {
                     Add(new PartDef { PrefabName = $"SB_{role}_{tier}", Role = role, TierLevel = level });
                 }
-                // No Meadows ship is long enough for a turret.
+                // No Meadows ship is long enough for a turret, or has sides tall enough for a ramp.
                 if (level > 0) {
                     Add(new PartDef { PrefabName = $"SB_Turret_{tier}", Role = PartRole.Turret, TierLevel = level });
+                    Add(new PartDef { PrefabName = $"SB_Ramp_{tier}", Role = PartRole.Ramp, TierLevel = level });
                 }
                 if (Catapults.Tiers.Contains(level)) {
                     Add(new PartDef { PrefabName = $"SB_Catapult_{tier}", Role = PartRole.Catapult, TierLevel = level });

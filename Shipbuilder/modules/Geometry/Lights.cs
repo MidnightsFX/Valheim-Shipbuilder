@@ -48,7 +48,7 @@ namespace Shipbuilder.modules.Geometry {
                 yield return new Mount { Kind = MountKind.Bow, Anchor = new Vector2(0f, m.Bow.Z), Aim = new Vector3(0f, BowArmY(m, post), post.Foot.z) };
             }
             foreach (PartRecord helm in m.Of(PartRole.Helm)) {
-                yield return new Mount { Kind = MountKind.Helm, Anchor = new Vector2(0f, helm.Z), Aim = new Vector3(HelmPostX, PartBuilder.HelmSeat(m, helm.Z) + 1.2f, helm.Z + HelmPostZ) };
+                yield return new Mount { Kind = MountKind.Helm, Anchor = new Vector2(0f, helm.Z), Aim = new Vector3(HelmPostX, Helms.Seat(m, helm.Z) + 1.2f, helm.Z + HelmPostZ) };
             }
         }
 
@@ -100,7 +100,7 @@ namespace Shipbuilder.modules.Geometry {
                 for (float z = near - 3f; z <= near + 3f + 0.001f; z += Grid) {
                     if (taken.Any(t => t.Kind == MountKind.Side && t.Side == side && Mathf.Abs(t.Anchor.y - z) < SideSpacing - 0.01f)
                         || feet.Any(f => Mathf.Abs(f - z) < FootClearance) || ladders.Any(l => Mathf.Abs(l - z) < Ladders.LightClearance)
-                        || turrets.Any(t => Mathf.Abs(t.z - z) < t.clear)) {
+                        || turrets.Any(t => Mathf.Abs(t.z - z) < t.clear) || Oars.Near(m, z, Oars.LightClearance) || m.Open(side, z, 0.35f)) {
                         continue;
                     }
                     Mount? mount = SideMount(m, side, z);
@@ -189,7 +189,7 @@ namespace Shipbuilder.modules.Geometry {
                 case MountKind.Helm: {
                     PartRecord helm = m.Of(PartRole.Helm).First(h => Mathf.Abs(h.Z - mount.Anchor.y) < 0.05f);
                     // Standing on the helm's platform where it has one, as its tiller post does.
-                    float seat = PartBuilder.HelmSeat(m, helm.Z);
+                    float seat = Helms.Seat(m, helm.Z);
                     Vector3 post = new Vector3(HelmPostX, seat + 2.05f, helm.Z + HelmPostZ);
                     dark.Beam(new Vector3(post.x, seat, post.z), post, Vector3.forward, 0.12f, 0.12f);
                     Vector3 end = post + new Vector3(0f, -0.04f * s, -0.4f * s);

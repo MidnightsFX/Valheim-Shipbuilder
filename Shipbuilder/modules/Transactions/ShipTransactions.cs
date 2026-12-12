@@ -215,7 +215,7 @@ namespace Shipbuilder.modules.Transactions {
             if (stats.CanLaunch == false) {
                 return stats.Problems[0];
             }
-            List<(ZDO zdo, PartRecord record)> stores = parts.Where(p => p.record.Def.OnDeck).OrderBy(p => p.record.Z).ThenBy(p => p.record.X).ToList();
+            List<(ZDO zdo, PartRecord record)> stores = parts.Where(p => p.record.Def.Stores).OrderBy(p => p.record.Z).ThenBy(p => p.record.X).ToList();
             if (stores.Any(b => b.zdo.GetInt(ZDOVars.s_inUse) == 1)) {
                 return "$sb_problem_barrelopen";
             }
@@ -370,7 +370,7 @@ namespace Shipbuilder.modules.Transactions {
                 if (record.Look != 0) {
                     part.Set(ShipPart.LookKey, record.Look);
                 }
-                if (record.Def.OnDeck) {
+                if (record.Def.Stores) {
                     stores.Add((part, new Inventory(record.Def.NameToken, null, record.Def.StorageWidth, record.Def.StorageHeight)));
                 }
             }

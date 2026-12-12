@@ -8,9 +8,10 @@ namespace Shipbuilder.modules.Geometry {
     // A shield row hangs shields along nearly the whole of one side, as a longship's crew hung theirs: on the
     // outside, with their upper part showing above the side's top edge, each one's fore edge over the next one's
     // aft edge. The row runs on into the bow and stern, turning with the side as it narrows, and leaves a gap
-    // where a brace, a side light or a ladder comes down. The piece stands on the slipway at the side's top edge, so it
+    // where a brace, a side light or a ladder comes down or a ramp opens. The piece stands on the slipway at the side's top edge, so it
     // keeps its side and the row follows the ship as it changes. Shields are sized to the side they hang on, and
-    // spaced by the width of the shield the row shows.
+    // spaced by the width of the shield the row shows. On a ship with oars they hang wholly under the edge the oars
+    // work over.
     internal static class Shields {
         private const float AimReach = 2.5f;
         private const float EndGap = 0.15f;
@@ -64,7 +65,8 @@ namespace Shipbuilder.modules.Geometry {
                 float a = Mathf.Max(z - d * 0.5f, m.KeelMin);
                 float b = Mathf.Min(z + d * 0.5f, m.KeelMax);
                 return (b <= a || m.Covered(PartRole.Hull, a, b)) && feet.All(f => Mathf.Abs(f - z) > d * 0.45f) && lights.All(l => Mathf.Abs(l - z) > d * 0.55f)
-                    && ladders.All(l => Mathf.Abs(l - z) > Ladders.Clearance(d)) && turrets.All(t => Mathf.Abs(t.z - z) > t.clear + d * 0.5f);
+                    && ladders.All(l => Mathf.Abs(l - z) > Ladders.Clearance(d)) && turrets.All(t => Mathf.Abs(t.z - z) > t.clear + d * 0.5f)
+                    && m.Open(side, z, d * 0.5f + 0.05f) == false;
             }
             int steps = Mathf.CeilToInt((hi - lo) / Step);
             float? from = null;
@@ -139,6 +141,7 @@ namespace Shipbuilder.modules.Geometry {
                 Vector2 t = PartBuilder.SideTop(m, z).top;
                 return new Vector3(side * t.x, t.y, z);
             }
+            float showing = m.Count(PartRole.Oars) > 0 ? -0.1f / d : Showing;
             foreach (float z in zs) {
                 (Vector2 top, _, Vector2 down, float wale, float edge) = PartBuilder.SideTop(m, z);
                 // The side's own face, which turns inwards along the bow and stern.
@@ -147,7 +150,7 @@ namespace Shipbuilder.modules.Geometry {
                 Vector3 n = Vector3.Cross(forward, slope).normalized * side;
                 Vector3 up = Vector3.ProjectOnPlane(-slope, n).normalized;
                 // Far enough down the side that the shield's top stands its share above the edge.
-                float along = (edge + d * (Showing - 0.5f) - top.y) / down.y;
+                float along = (edge + d * (showing - 0.5f) - top.y) / down.y;
                 g.Shields.Add(new ShieldSpot {
                     Back = TopAt(z) + slope * along + n * (wale + 0.02f + d * 0.5f * Mathf.Sin(Tilt)),
                     Normal = n * Mathf.Cos(Tilt) - forward * Mathf.Sin(Tilt),

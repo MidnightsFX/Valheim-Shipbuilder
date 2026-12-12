@@ -19,6 +19,7 @@ namespace Shipbuilder {
         // Add Client sided config entries under here
         public static ConfigEntry<bool> EnableDebugMode;
         public static ConfigEntry<bool> EnableTerminalColors;
+        public static ConfigEntry<float> ShipZoom;
 
         // Add Server synced config entries under here
         public static ConfigEntry<int> MaxPartsPerShip;
@@ -29,6 +30,7 @@ namespace Shipbuilder {
         public static ConfigEntry<float> TurretRange;
         public static ConfigEntry<bool> TurretsNeedAmmo;
         public static ConfigEntry<float> LengthPerLadder;
+        public static ConfigEntry<float> OarSpeed;
         public static ConfigEntry<float> ConfigApplyDelay;
         public static ConfigEntry<float> ConfigPollIntervalSeconds;
 
@@ -114,6 +116,10 @@ namespace Shipbuilder {
                 null,
                 new ConfigurationManagerAttributes { }));
 
+            ShipZoom = Config.Bind("Client config", "Ship Zoom", 3f,
+                new ConfigDescription("How many times further than usual the camera may zoom out at the helm or in a seat of a full-sized ship. Smaller ships get a smaller share of it. 1 keeps the game's own distance.",
+                new AcceptableValueRange<float>(1f, 6f),
+                new ConfigurationManagerAttributes { }));
 
             // Instantiate server synced config entries here
             ConfigApplyDelay = BindServerConfig("Config", "Config Apply Delay", 1f, "Delay in seconds before a changed config entry is applied in-game. Coalesces a burst of rapid edits (typing, file reloads, server sync) into a single apply. Set to 0 to apply instantly.", true, 0f, 10f);
@@ -130,6 +136,7 @@ namespace Shipbuilder {
             LengthPerTurret = BindServerConfig("Ships", "Length Per Turret", 9f, "Metres of a ship's length each turret needs. A ship takes one turret for every this many metres, up to four; a shorter ship takes none.", false, 4f, 40f);
             TurretRange = BindServerConfig("Ships", "Turret Range", 40f, "How far, in metres, a ship's turrets look for enemies and shoot.", false, 10f, 100f);
             TurretsNeedAmmo = BindServerConfig("Ships", "Turrets Need Ammo", true, "Whether turrets fire ammunition from the ship's hold. Off, each turret fires its own tier's ballista missile without taking any.");
+            OarSpeed = BindServerConfig("Ships", "Oar Speed", 2.5f, "How many times as fast a ship with a full set of oars goes at its slowest speed ahead, and backing, as one without. Fewer oars than its length has room for give a share of it. A ship keeps the speed it was launched with.", false, 1f, 5f);
             LengthPerLadder = BindServerConfig("Ships", "Length Per Ladder", 14f, "Every ship takes a ladder on each side, and one more on each side for every this many metres of its length, up to three a side.", false, 4f, 40f);
         }
 

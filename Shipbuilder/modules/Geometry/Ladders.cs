@@ -160,7 +160,7 @@ namespace Shipbuilder.modules.Geometry {
             Vector2? at = null;
             for (float z = near - 3f; z <= near + 3f + 0.001f; z += Grid) {
                 if (taken.Any(t => Mathf.Abs(t - z) < Spacing - 0.01f) || feet.Any(f => Mathf.Abs(f - z) < FootClearance)
-                    || lights.Any(l => Mathf.Abs(l - z) < LightClearance) || turrets.Any(t => Mathf.Abs(t.z - z) < t.clear + HalfWidth + 0.05f)
+                    || Oars.Near(m, z, Oars.LadderClearance) || m.Open(side, z, 0.45f) || lights.Any(l => Mathf.Abs(l - z) < LightClearance) || turrets.Any(t => Mathf.Abs(t.z - z) < t.clear + HalfWidth + 0.05f)
                     || !(Spot(m, side, z) is ClimbSpot spot)) {
                     continue;
                 }

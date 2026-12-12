@@ -32,6 +32,8 @@ namespace Shipbuilder.modules.Parts {
         public Vector3 Force = Vector3.forward;
         public Transform Arm;
         public Transform Load;
+        // Where somebody in the bucket sits, facing the way it throws.
+        public Transform Seat;
         public Transform Shoot;
         public Vector3 ArmRest;
     }
@@ -87,7 +89,7 @@ namespace Shipbuilder.modules.Parts {
             Catapult catapult = Catapult;
             if (catapult == null) {
                 Logger.LogWarning($"No {CatapultPrefab} to show a catapult with.");
-                rig.Frame = rig.Arm = rig.Load = rig.Shoot = NewChild(rig.Yaw, "arm", layer);
+                rig.Frame = rig.Arm = rig.Load = rig.Seat = rig.Shoot = NewChild(rig.Yaw, "arm", layer);
                 return rig;
             }
             Transform root = catapult.transform;
@@ -114,6 +116,9 @@ namespace Shipbuilder.modules.Parts {
             }
             rig.Load = Point(rig.Arm, arm, catapult.m_loadPoint.transform, "load", layer);
             rig.Shoot = Point(rig.Arm, arm, catapult.m_shootPoint, "shoot", layer);
+            rig.Seat = NewChild(rig.Arm, "seat", layer);
+            rig.Seat.localPosition = rig.Load.localPosition;
+            rig.Seat.rotation = shifted.rotation * Quaternion.LookRotation(new Vector3(rig.Force.x, 0f, rig.Force.z));
             return rig;
         }
 

@@ -9,9 +9,9 @@ namespace Shipbuilder.modules.Ships {
     // A launched ship's turrets and catapult. Whoever simulates the ship picks each turret's target, aims and shoots
     // from the hold; the others aim their copies at the same target from the ship's network data. A crew turns,
     // loads and lets loose the catapult through requests to that same machine, which throws the load as the game's
-    // catapult does.
+    // catapult does. A player in its bucket is thrown by their own machine, which is the one that moves them.
     internal sealed class ShipGuns : MonoBehaviour {
-        private const string TurnRpc = "SB_CatTurn";
+        private const string AimRpc = "SB_CatAim";
         private const string LoadRpc = "SB_CatLoad";
         private const string RefundRpc = "SB_CatRefund";
         private const string FireRpc = "SB_CatFire";
@@ -26,6 +26,9 @@ namespace Shipbuilder.modules.Ships {
         private const float AimTolerance = 2f;
         private const float NoVelocitySpeed = 60f;
         private const float CatapultTurnRate = 40f;
+        // How far off a rider looks before the catapult is asked to follow, and how close to its seat counts as in it.
+        private const float FollowBeyond = 2f;
+        private const float InBucket = 1f;
 
         // Ballista missiles first, then crossbow bolts, then arrows.
         internal static readonly string[] AmmoKinds = { "$ammo_turretbolt", "$ammo_bolts", "$ammo_arrows" };
@@ -59,6 +62,8 @@ namespace Shipbuilder.modules.Ships {
         internal sealed class Sling {
             public CatapultSpot Spot;
             public CatapultRig Rig;
+            public Player Rider;
+            public float Boarded;
             public float Yaw;
             public string Shown;
             public GameObject Visual;
@@ -72,7 +77,7 @@ namespace Shipbuilder.modules.Ships {
                 enabled = false;
                 return;
             }
-            nview.Register<float>(TurnRpc, RPC_Turn);
+            nview.Register<float>(AimRpc, RPC_Aim);
             nview.Register<string>(LoadRpc, RPC_Load);
             nview.Register<string>(RefundRpc, RPC_Refund);
             nview.Register(FireRpc, RPC_Fire);
@@ -353,6 +358,9 @@ namespace Shipbuilder.modules.Ships {
             float swing = catapult != null ? catapult.m_armAnimationTime : 8f;
             float t = shotAt == 0 ? -1f : (float)((ZNet.instance.GetTime().Ticks - shotAt) / 1e7);
             bool swinging = t >= 0f && t < swing;
+            if (sling.Rider != null) {
+                UpdateRider(catapult, swinging && t / swing > catapult.m_releaseAnimationTime);
+            }
             if (catapult != null) {
                 float turned = swinging ? catapult.m_armAnimation.Evaluate(t / swing) * catapult.m_armAnimationDegrees : 0f;
                 sling.Rig.Arm.localEulerAngles = new Vector3(sling.Rig.ArmRest.x + turned, sling.Rig.ArmRest.y, sling.Rig.ArmRest.z);
@@ -365,6 +373,45 @@ namespace Shipbuilder.modules.Ships {
             }
             ShowLoad(load);
         }
+
+        // The catapult turns to where its rider looks, and lets go of them where it would let go of a load.
+        private void UpdateRider(Catapult catapult, bool released) {
+            Player rider = sling.Rider;
+            if (rider.GetAttachPoint() != sling.Rig.Seat) {
+                sling.Rider = null;
+                return;
+            }
+            if (released) {
+                sling.Rider = null;
+                Vector3 velocity = sling.Rig.Frame.TransformDirection(sling.Rig.Force).normalized * catapult.m_launchForce + body.GetPointVelocity(rider.transform.position);
+                rider.AttachStop();
+                rider.ForceJump(velocity);
+                rider.StandUpOnNextGround();
+                catapult.m_shootReleaseEffect.Create(sling.Rig.Load.position, Quaternion.LookRotation(velocity));
+                return;
+            }
+            if (Swinging) {
+                return;
+            }
+            Aim(rider);
+            if (Time.time > sling.Boarded + 0.5f && rider.TakeInput() && (ZInput.GetButtonDown("Use") || ZInput.GetButtonDown("JoyUse"))) {
+                Fire();
+            }
+        }
+
+        internal bool Board(Player player) {
+            if (string.IsNullOrEmpty(Loaded) == false || Swinging || Manned) {
+                player.Message(MessageHud.MessageType.Center, "$sb_msg_catapultloaded");
+                return false;
+            }
+            player.AttachStart(sling.Rig.Seat, gameObject, hideWeapons: true, isBed: false, onShip: true, "attach_chair", Vector3.zero);
+            player.Message(MessageHud.MessageType.Center, "$sb_msg_catapultaboard");
+            sling.Rider = player;
+            sling.Boarded = Time.time;
+            return true;
+        }
+
+        private bool Manned => Player.GetClosestPlayer(sling.Rig.Seat.position, InBucket) != null;
 
         internal bool Swinging {
             get {
@@ -470,7 +517,14 @@ namespace Shipbuilder.modules.Ships {
             return catapult.m_excludeItemsOverride.Any(x => x.m_itemData.m_shared.m_name == item.m_shared.m_name) == false;
         }
 
-        internal void Turn(float degrees) => nview.InvokeRPC(TurnRpc, degrees);
+        // Asks for the catapult to be turned to the way `user` looks.
+        internal void Aim(Humanoid user) {
+            Vector3 look = transform.InverseTransformDirection(user.GetLookDir());
+            float yaw = Mathf.Clamp(Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, -Catapults.TurnLimit, Catapults.TurnLimit);
+            if (Mathf.Abs(yaw - nview.GetZDO().GetFloat(YawKey)) > FollowBeyond) {
+                nview.InvokeRPC(AimRpc, yaw);
+            }
+        }
 
         internal bool Load(Humanoid user, ItemDrop.ItemData item) {
             if (CanLoad(item) == false) {
@@ -493,12 +547,10 @@ namespace Shipbuilder.modules.Ships {
 
         internal void Fire() => nview.InvokeRPC(FireRpc);
 
-        private void RPC_Turn(long sender, float degrees) {
-            if (nview.IsOwner() == false) {
-                return;
+        private void RPC_Aim(long sender, float yaw) {
+            if (nview.IsOwner()) {
+                nview.GetZDO().Set(YawKey, Mathf.Clamp(yaw, -Catapults.TurnLimit, Catapults.TurnLimit));
             }
-            ZDO zdo = nview.GetZDO();
-            zdo.Set(YawKey, Mathf.Clamp(zdo.GetFloat(YawKey) + degrees, -Catapults.TurnLimit, Catapults.TurnLimit));
         }
 
         private void RPC_Load(long sender, string name) {
@@ -527,7 +579,7 @@ namespace Shipbuilder.modules.Ships {
         }
 
         private void RPC_Fire(long sender) {
-            if (nview.IsOwner() == false || sling == null || string.IsNullOrEmpty(Loaded) || Swinging) {
+            if (nview.IsOwner() == false || sling == null || (string.IsNullOrEmpty(Loaded) && Manned == false) || Swinging) {
                 return;
             }
             nview.GetZDO().Set(CatShotKey, ZNet.instance.GetTime().Ticks);
@@ -544,10 +596,13 @@ namespace Shipbuilder.modules.Ships {
 
         internal string CatapultText(bool fire) {
             string load = Loaded;
-            string shown = string.IsNullOrEmpty(load) ? "$sb_cat_empty" : $"$sb_cat_loaded {ObjectDB.instance.GetItemPrefab(load)?.GetComponent<ItemDrop>()?.m_itemData.m_shared.m_name}";
-            string use = fire
-                ? (string.IsNullOrEmpty(load) || Swinging ? "" : "\n[<color=yellow><b>$KEY_Use</b></color>] $sb_cat_fire")
-                : "\n[<color=yellow><b>$KEY_Use</b></color>] $sb_cat_left   [<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] $sb_cat_right";
+            bool manned = Manned;
+            string shown = string.IsNullOrEmpty(load) == false ? $"$sb_cat_loaded {ObjectDB.instance.GetItemPrefab(load)?.GetComponent<ItemDrop>()?.m_itemData.m_shared.m_name}"
+                : manned ? "$sb_cat_manned" : "$sb_cat_empty";
+            string use = fire == false ? "\n[<color=yellow><b>$KEY_Use</b></color>] $sb_cat_aim"
+                : Swinging ? ""
+                : string.IsNullOrEmpty(load) && manned == false ? "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] $sb_cat_board"
+                : "\n[<color=yellow><b>$KEY_Use</b></color>] $sb_cat_fire";
             return Localization.instance.Localize($"$sb_piece_catapult\n{shown}{use}\n$sb_cat_loadhint");
         }
     }
@@ -575,17 +630,19 @@ namespace Shipbuilder.modules.Ships {
             if (sling == null) {
                 return false;
             }
-            if (fire) {
-                if (hold == false) {
-                    guns.Fire();
-                }
+            if (fire == false) {
+                guns.Aim(user);
                 return true;
             }
-            guns.Turn(alt ? CatapultStep : -CatapultStep);
+            if (hold) {
+                return false;
+            }
+            if (alt) {
+                return user is Player player && guns.Board(player);
+            }
+            guns.Fire();
             return true;
         }
-
-        private const float CatapultStep = 6f;
 
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => sling != null && guns.Load(user, item);
     }

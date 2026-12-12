@@ -30,6 +30,9 @@ namespace Shipbuilder.modules.Geometry {
         public int MastsAllowed;
         public int TurretCount;
         public int TurretsAllowed;
+        public int OarPairs;
+        // How many times as fast as without them the ship goes with its oars out.
+        public float RowingSpeed = 1f;
         public bool AshlandsReady;
         public int StorageSlots;
         public int Barrels;
@@ -107,11 +110,13 @@ namespace Shipbuilder.modules.Geometry {
             if (s.TurretCount > s.TurretsAllowed) {
                 s.Problems.Add($"$sb_problem_turrets ({s.TurretCount} / {s.TurretsAllowed})");
             }
+            s.OarPairs = m.Count(PartRole.Oars);
+            s.RowingSpeed = Mathf.Lerp(1f, ValConfig.OarSpeed.Value, Oars.Crew(m));
             if (s.Parts > partLimit) {
                 s.Problems.Add($"$sb_problem_toomany ({s.Parts} / {partLimit})");
             }
-            List<PartRecord> stored = m.Parts.Where(p => p.Def.OnDeck).ToList();
-            if (stored.Any(p => Stowage.Covered(m, p.Def, p.Z) == false)) {
+            List<PartRecord> stored = m.Parts.Where(p => p.Def.Stores).ToList();
+            if (m.Parts.Any(p => p.Def.OnDeck && Stowage.Covered(m, p.Def, p.Z) == false)) {
                 s.Problems.Add("$sb_problem_barreldeck");
             }
             s.Barrels = m.Count(PartRole.Barrel);
@@ -126,7 +131,8 @@ namespace Shipbuilder.modules.Geometry {
             }
             s.StorageSlots = stored.Sum(p => p.Def.StorageWidth * p.Def.StorageHeight);
             if (m.Parts.Any(p => (p.Def.IsLight && Lights.MountOf(m, p) == null) || (p.Def.Role == PartRole.Shields && Shields.SideOf(m, p) == 0f)
-                || (p.Def.Role == PartRole.Ladder && Ladders.SpotOf(m, p) == null) || (p.Def.Role == PartRole.Turret && Turrets.SpotOf(m, p) == null))) {
+                || (p.Def.Role == PartRole.Ladder && Ladders.SpotOf(m, p) == null) || (p.Def.Role == PartRole.Turret && Turrets.SpotOf(m, p) == null)
+                || (p.Def.Role == PartRole.Oars && Oars.Of(m, p).Count == 0) || (p.Def.Role == PartRole.Ramp && Ramps.SpotOf(m, p) == null))) {
                 s.Problems.Add("$sb_problem_nomount");
             }
             int ladders = Mathf.Max(Ladders.On(m, 1f).Count, Ladders.On(m, -1f).Count);
@@ -216,6 +222,9 @@ namespace Shipbuilder.modules.Geometry {
                 case PartRole.Shields: h = 20f; break;
                 case PartRole.Ladder: h = 4f; break;
                 case PartRole.Turret: h = 12f; break;
+                case PartRole.Oars: h = 8f; break;
+                case PartRole.Hitch: h = 4f; break;
+                case PartRole.Ramp: h = 20f; break;
                 case PartRole.Catapult: h = 40f; break;
                 default: h = 2f; break;
             }
@@ -282,6 +291,12 @@ namespace Shipbuilder.modules.Geometry {
                     return 30f;
                 case PartRole.Ladder:
                     return 15f;
+                case PartRole.Oars:
+                    return 50f;
+                case PartRole.Hitch:
+                    return 15f;
+                case PartRole.Ramp:
+                    return 60f * Ramps.Width(p.Shape);
                 case PartRole.Turret:
                     return 120f;
                 case PartRole.Catapult:

@@ -16,6 +16,7 @@ namespace Shipbuilder.modules.Parts {
         internal const string MeshPrefix = "mesh_";
         internal const string ColliderRoot = "colliders";
         internal const string ShieldRoot = "shields";
+        internal const string OarRoot = "oars";
         internal const string HullCategory = "Ship hull";
         internal const string FittingsCategory = "Ship fittings";
 
@@ -114,7 +115,7 @@ namespace Shipbuilder.modules.Parts {
             piece.m_canRotate = false;
             AddWear(go, ShipStats.PieceHealth(def));
             go.AddComponent<ShipPart>();
-            if (def.OnDeck) {
+            if (def.Stores) {
                 Container store = go.AddComponent<Container>();
                 store.m_name = def.NameToken;
                 store.m_width = def.StorageWidth;
@@ -130,6 +131,7 @@ namespace Shipbuilder.modules.Parts {
 
             (ShipModel model, PartRecord self) = Reference(def);
             PartGeometry geometry = PartBuilder.Build(model, self);
+            geometry.Close();
             foreach (MatKind kind in Kinds(def.Role)) {
                 GameObject child = new GameObject(MeshPrefix + kind);
                 child.layer = go.layer;
@@ -157,6 +159,11 @@ namespace Shipbuilder.modules.Parts {
                 shields.SetParent(go.transform, false);
                 ShieldLooks.Show(shields, geometry.Shields, 0, def.TierLevel, Vector3.zero, go.layer);
             }
+            if (geometry.Oars.Count > 0) {
+                Transform oars = new GameObject(OarRoot) { layer = go.layer }.transform;
+                oars.SetParent(go.transform, false);
+                ShipPart.ShowOars(oars, geometry, Vector3.zero);
+            }
             if (geometry.Turret is TurretSpot turret) {
                 SiegeLooks.ShowBallista(go.transform, turret, go.layer);
             } else if (geometry.Catapult is CatapultSpot catapult) {
@@ -182,7 +189,10 @@ namespace Shipbuilder.modules.Parts {
                 case PartRole.Shields: return new[] { MatKind.Dark };
                 case PartRole.Ladder:
                 case PartRole.Turret:
+                case PartRole.Hitch:
                 case PartRole.Catapult: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Rope };
+                case PartRole.Ramp: return new[] { MatKind.Wood, MatKind.Dark, MatKind.Trim, MatKind.Metal };
+                case PartRole.Oars: return new[] { MatKind.Wood, MatKind.Dark, MatKind.Metal, MatKind.Rope };
                 case PartRole.Bow: return new[] { MatKind.Wood, MatKind.Ceramic, MatKind.Dark, MatKind.Trim, MatKind.Timber, MatKind.Metal, MatKind.Rope, MatKind.ProwCarving };
                 case PartRole.Stern: return new[] { MatKind.Wood, MatKind.Ceramic, MatKind.Dark, MatKind.Trim, MatKind.Timber, MatKind.Metal, MatKind.Rope, MatKind.SternCarving };
                 case PartRole.Mast: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Rope };
@@ -196,7 +206,7 @@ namespace Shipbuilder.modules.Parts {
         // A barrel or crate is also a chest on land, so it stands alone, and so do lights and shields on their own
         // post or rail.
         private static (ShipModel, PartRecord) Reference(PartDef def) {
-            if (def.OnDeck || def.Hung) {
+            if (def.OnDeck || (def.Hung && def.Role != PartRole.Ramp)) {
                 PartRecord alone = new PartRecord { Def = def, Shape = def.Shape };
                 return (new ShipModel(new[] { alone }), alone);
             }
@@ -205,10 +215,10 @@ namespace Shipbuilder.modules.Parts {
             PartDef keel = PartCatalog.Get($"SB_Keel_{tier}");
             PartDef rib = PartCatalog.Get($"SB_Rib_{tier}_Medium");
             float length = shape.SegmentLength;
-            int count = Mathf.Max(2, Mathf.CeilToInt(3f / length));
+            int count = Mathf.Max(2, Mathf.CeilToInt((def.Role == PartRole.Ramp ? 5f : 3f) / length));
             float start = def.Role == PartRole.Bow ? -count * length : def.Role == PartRole.Stern ? 0f : -count * length * 0.5f;
 
-            PartRecord self = new PartRecord { Def = def, Shape = shape, Z = 0f };
+            PartRecord self = new PartRecord { Def = def, Shape = shape, X = def.Role == PartRole.Ramp ? 1f : 0f, Z = 0f };
             List<PartRecord> records = new List<PartRecord> { self };
             for (int i = 0; i < count; i++) {
                 records.Add(new PartRecord { Def = keel, Shape = keel.Shape, Z = start + length * (i + 0.5f) });
@@ -216,6 +226,14 @@ namespace Shipbuilder.modules.Parts {
             foreach (float z in new[] { start, start + count * length * 0.5f, start + count * length }) {
                 if (def.Role != PartRole.Rib || Mathf.Abs(z) > 0.01f) {
                     records.Add(new PartRecord { Def = rib, Shape = rib.Shape, Z = z });
+                }
+            }
+            if (def.Role == PartRole.Oars || def.Role == PartRole.Ramp) {
+                foreach (PartRole role in new[] { PartRole.Hull, PartRole.Deck }) {
+                    PartDef span = PartCatalog.Get($"SB_{role}_{tier}");
+                    for (int i = 0; i < count; i++) {
+                        records.Add(new PartRecord { Def = span, Shape = span.Shape, Z = start + length * (i + 0.5f) });
+                    }
                 }
             }
             if (def.Role == PartRole.Sail) {
@@ -288,6 +306,9 @@ namespace Shipbuilder.modules.Parts {
                 case PartRole.Shields: Add(tier.Wood, 6f); Add(tier.Reinforcement, 4f); Add(tier.SailCloth, 2f); break;
                 case PartRole.Ladder: Add(tier.Wood, 4f); Add(tier.Reinforcement, 2f); break;
                 case PartRole.Turret: Add(tier.Wood, 8f); Add(tier.Reinforcement, 6f); Add(tier.SailCloth, 2f); break;
+                case PartRole.Oars: Add(tier.Wood, 6f); Add(tier.Reinforcement, 1f); break;
+                case PartRole.Hitch: Add(tier.Wood, 3f); Add(tier.Reinforcement, 1f); break;
+                case PartRole.Ramp: Add(tier.Wood, 6f * Ramps.Width(s)); Add(tier.Reinforcement, 2f * Ramps.Width(s)); break;
                 case PartRole.Catapult: Add(tier.Wood, 20f); Add(tier.Reinforcement, 10f); Add("CharredCogwheel", 1f); break;
             }
             // The Meadows' reinforcement is resin, which its lantern also burns.

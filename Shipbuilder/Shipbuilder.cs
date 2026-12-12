@@ -20,7 +20,7 @@ namespace Shipbuilder {
     internal class Shipbuilder : BaseUnityPlugin {
         public const string PluginGUID = "MidnightsFX.Shipbuilder";
         public const string PluginName = "Shipbuilder";
-        public const string PluginVersion = "0.1.0";
+        public const string PluginVersion = "0.2.0";
 
         internal static ManualLogSource Log;
         internal ValConfig cfg;

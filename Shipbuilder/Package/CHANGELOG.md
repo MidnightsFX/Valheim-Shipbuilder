@@ -1,3 +1,12 @@
+**0.2.0**
+- Rowing benches with long oars make a ship much faster at its slowest speed.
+- A docking ramp folds part of a ship's side down to a dock, so carts, animals and crew can walk aboard.
+- Hitching posts keep animals and carts in their place on a moving ship.
+- The catapult turns to where you look, and can throw players as well.
+- The camera zooms out further the bigger the ship, as far as each player likes.
+- Sails move in the wind and are now a bit worn
+- Rebuilt the ladder to the helm
+
 **0.1.0**
 - First version: ship tiers for every biome, set up in a config file.
 - Build ships piece by piece on a slipway from any tier's pieces, then launch and sail them with friends.

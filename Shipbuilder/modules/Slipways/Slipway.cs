@@ -179,6 +179,9 @@ namespace Shipbuilder.modules.Slipways {
                 if (s.TurretsAllowed > 0) {
                     text.Append($"\n$sb_stat_turrets {s.TurretCount} / {s.TurretsAllowed}");
                 }
+                if (s.OarPairs > 0) {
+                    text.Append($"\n$sb_stat_oars {s.OarPairs}   $sb_stat_rowing x{s.RowingSpeed:0.0}");
+                }
                 if (s.AshlandsReady) {
                     text.Append("\n$sb_stat_ashlands");
                 }

@@ -64,6 +64,9 @@ namespace Shipbuilder.modules.Geometry {
         public readonly float KeelMin;
         public readonly float KeelMax;
 
+        // Where docking ramps open the sides from the floor up: which side, and from where to where along the keel.
+        public readonly List<(float side, float z0, float z1)> Openings = new List<(float, float, float)>();
+
         private readonly TierShape fallback;
 
         public ShipModel(IEnumerable<PartRecord> parts) {
@@ -77,6 +80,10 @@ namespace Shipbuilder.modules.Geometry {
             if (HasKeel) {
                 KeelMin = Keels.Min(k => k.ZMin);
                 KeelMax = Keels.Max(k => k.ZMax);
+                foreach (PartRecord ramp in Of(PartRole.Ramp).Where(r => Ladders.SideOf(r) != 0f)) {
+                    float half = Ramps.Width(ramp.Shape) * 0.5f;
+                    Openings.Add((Ladders.SideOf(ramp), ramp.Z - half, ramp.Z + half));
+                }
             } else if (Parts.Count > 0) {
                 KeelMin = Parts.Min(p => p.Z) - 0.5f;
                 KeelMax = Parts.Max(p => p.Z) + 0.5f;
@@ -123,6 +130,33 @@ namespace Shipbuilder.modules.Geometry {
                 reached = p.ZMax;
             }
             return reached >= zMax - 0.02f;
+        }
+
+        // Whether a ramp opens this side within `clear` of z.
+        public bool Open(float side, float z, float clear = 0f) => Openings.Any(o => o.side == side && z > o.z0 - clear && z < o.z1 + clear);
+
+        // How high the side still stands at z where a ramp opens it: level with the ramp's hinge.
+        public float SillAt(float side, float z) {
+            foreach ((float at, float z0, float z1) in Openings) {
+                if (at == side && z > z0 - 0.001f && z < z1 + 0.001f) {
+                    return Ramps.Sill(this, z0, z1);
+                }
+            }
+            return FloorAt(z);
+        }
+
+        // `zs`, in order, with the ends of the openings between them added.
+        public List<float> Cut(List<float> zs, float side = 0f) {
+            List<float> cut = new List<float>(zs);
+            foreach ((float at, float z0, float z1) in Openings.Where(o => side == 0f || o.side == side)) {
+                foreach (float z in new[] { z0, z1 }) {
+                    int i = cut.FindIndex(c => c > z - 0.001f);
+                    if (i > 0 && cut[i] > z + 0.001f) {
+                        cut.Insert(i, z);
+                    }
+                }
+            }
+            return cut;
         }
 
         public TierShape LimitShape => Keels.Count > 0 ? Keels.OrderBy(k => k.Shape.MaxLength).First().Shape : fallback;

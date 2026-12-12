@@ -193,20 +193,18 @@ namespace Shipbuilder.modules.Geometry {
         }
 
         // Along a rail whose top runs through `tops` (x the half-width, y the height of its middle) at `zs`.
-        internal static void Rail(PartGeometry g, TierShape shape, List<float> zs, List<Vector2> tops, float halfWidth) {
+        internal static void Rail(PartGeometry g, TierShape shape, float sx, List<float> zs, List<Vector2> tops, float halfWidth) {
             Style style = Of(shape);
-            foreach (float sx in new[] { 1f, -1f }) {
-                for (int j = 0; j + 1 < zs.Count; j++) {
-                    Vector2 a = tops[j];
-                    Vector2 b = tops[j + 1];
-                    if (style.RailStuds > 0f) {
-                        Vector2 m = (a + b) * 0.5f;
-                        Stud(g.Mesh(MatKind.Metal), new Vector3(sx * (m.x + halfWidth + style.RailStuds * 0.3f), m.y, (zs[j] + zs[j + 1]) * 0.5f), style.RailStuds);
-                    }
-                    if (style.RailStrip) {
-                        float face = halfWidth + 0.006f;
-                        g.Mesh(style.Bands).Beam(new Vector3(sx * (a.x + face), a.y, zs[j]), new Vector3(sx * (b.x + face), b.y, zs[j + 1]), Vector3.up, 0.012f, 0.035f, Uv);
-                    }
+            for (int j = 0; j + 1 < zs.Count; j++) {
+                Vector2 a = tops[j];
+                Vector2 b = tops[j + 1];
+                if (style.RailStuds > 0f) {
+                    Vector2 m = (a + b) * 0.5f;
+                    Stud(g.Mesh(MatKind.Metal), new Vector3(sx * (m.x + halfWidth + style.RailStuds * 0.3f), m.y, (zs[j] + zs[j + 1]) * 0.5f), style.RailStuds);
+                }
+                if (style.RailStrip) {
+                    float face = halfWidth + 0.006f;
+                    g.Mesh(style.Bands).Beam(new Vector3(sx * (a.x + face), a.y, zs[j]), new Vector3(sx * (b.x + face), b.y, zs[j + 1]), Vector3.up, 0.012f, 0.035f, Uv);
                 }
             }
         }

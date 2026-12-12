@@ -188,7 +188,7 @@ namespace Shipbuilder.modules.Geometry {
 
             g.Look = p.Look;
             (g.Sail, g.Pattern) = SailLooks.Colours(p.Look, g.Sail);
-            g.Cloth = new SailCloth(p.Look, width, height, top - yard * 0.5f, front + 0.06f - p.Z);
+            g.Cloth = new SailCloth(p.Look, width, height, top - yard * 0.5f, front + 0.06f - p.Z, m.Role == MastRole.Fore);
             g.Cloth.Write(g, Vector3.forward * p.Z);
 
             if (model.HasKeel == false) {

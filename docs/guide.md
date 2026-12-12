@@ -6,7 +6,7 @@ Everything about building, fitting out and sailing a ship, and the settings behi
 
 1. Build a **Slipway** (Ship hull tab of the hammer) on a shore, its water end facing deep water. It is the crafting station for every ship piece and takes keels up to 14 m long. It is all wood and needs a workbench; the **Great slipway**, on a stone bed with iron-bound ways, takes keels up to 42 m and needs a stonecutter.
 2. Lay **keel** pieces end to end along the slipway. Add a **bow** and a **stern** at the keel's ends and **ribs** on the keel's joints: each rib sets the hull's width there, and the hull bends from one rib to the next.
-3. Fill in **hull planking**, **deck** and **side rails** along the keel, then **masts** with their **sails**, one **helm**, **cargo barrels** and **cargo crates**, **lanterns**, **mist lights**, **shield rows** and **ladders**. For a taller ship, add **upper strakes** on top of the hull planking: they raise the sides, bow and stern, and lift the deck with them. Once a ship has strakes they must run its whole length.
+3. Fill in **hull planking**, **deck** and **side rails** along the keel, then **masts** with their **sails**, one **helm**, **cargo barrels** and **cargo crates**, **lanterns**, **mist lights**, **shield rows**, **ladders**, **rowing benches**, a **docking ramp** and **hitching posts**. For a taller ship, add **upper strakes** on top of the hull planking: they raise the sides, bow and stern, and lift the deck with them. Once a ship has strakes they must run its whole length.
 4. Look at the slipway or the ship to see its length, beam, pieces, health, load, draft and masts, and what is still missing.
 5. **Hold the use key** to launch. Everyone must step off the ship and close its barrels and crates first, and the water off the slipway must be deep enough. The ship slides down the slipway, tips onto the ramp at its end and into the water, and comes to rest a little way out.
 6. To change a ship, stop it near the slipway's water end, step off and use the slipway while holding the alternate place key (Shift by default): the ship is hauled out and becomes pieces again, carrying any damage it took.
@@ -19,13 +19,19 @@ A ship takes one mast for every 12 m of its length, up to three, and its masts m
 
 Every mast is rigged like the vanilla boats': shrouds down to both sides, stays to the bow and the stern or to the next mast, and braces from the ends of the yard that follow the sail as it turns with the wind. Each tier has its own masthead, from a plain pole in the Meadows to metal caps, a weather vane, crosstrees, a glowing Mistlands orb, an Ashlands spike and a bloodgold Deep North vane, and more shrouds the higher the tier. On a ship with several masts each sail turns only as far as the sails beside it leave room for.
 
-Sails billow with the wind: full with it behind or beside the ship, slacker in a light breeze, and flapping empty when the ship heads into it. At half sail they roll halfway up onto their yards, and when the ship stops or is paddled, all the way.
+Sails billow with the wind: full with it behind or beside the ship, slacker in a light breeze, and flapping empty when the ship heads into it, with swells rolling across the cloth all the while. At half sail they roll halfway up onto their yards, and when the ship stops or is paddled, all the way.
 
-A sail is plain in its tier's own colour until you change it. On the slipway, **Use** on a sail gives it the next pattern (stripes, checks, a broad centre stripe or a border) and **Shift + Use** the next pair of colours, taken from the game's banners; the choice stays with the ship when it is launched and hauled out. Meadows sails are patched hide like the raft's, and every other tier's are woven cloth sewn in narrow lengths, as fine on the biggest sail as on the smallest.
+A sail is plain in its tier's own colour until you change it. On the slipway, **Use** on a sail or its mast gives it the next pattern (stripes, checks, a broad centre stripe or a border) and **Shift + Use** the next pair of colours, taken from the game's banners; the choice stays with the ship when it is launched and hauled out. To change the sails of a ship that is already afloat, haul it out first. Meadows sails are patched hide like the raft's, and every other tier's are woven cloth sewn in narrow lengths. Both show their wear: mended tears, stains and a frayed foot.
 
 ## Aboard
 
 On the bigger ships the deck rises with the sides towards the bow and stern, and climbs on into them in steps. From the Mistlands tier up a walkway runs along both sides, high enough to shoot over the side from, with a bench in front where it is too high to step onto. The helm stands on a raised platform with stairs when the stern is tall enough to block the view behind the helmsman. Every ship's bow carving can be held on to, as on the longship.
+
+At the helm or in a seat the camera can be pulled back further the longer the ship, up to three times the game's distance on a full-sized one. How much further is each player's own setting.
+
+## Oars
+
+A pair of **rowing benches** stands across the ship from each other, each with a long oar over the side. Pick them and look along the deck: they move to the free spot nearest to where you look, 1.2 m from the next pair and clear of shrouds, lights, ladders, turrets, ramps and cargo. On a launched ship the oars pull together at its slowest speed ahead and when it backs, and trail along its sides the rest of the time; nobody has to sit on the benches, but the crew may. A full set of oars, about one pair to every 1.8 m of keel, makes both those speeds two and a half times as fast, and fewer give a share of that. The slipway shows how many pairs a ship has and how much faster they make it.
 
 ## Cargo
 
@@ -45,11 +51,25 @@ The shields are the game's own round shields. A row starts with its tier's shiel
 
 A **ladder** hangs over the top edge of a side and down the outside past the waterline, lying against the hull as the Drakkar's does, so a player who falls overboard can swim to it and climb back aboard with **Use**. It works on the slipway too, from beside the ship. Pick the ladder and look at a side: it moves to the free spot nearest to where you look, clear of shrouds, braces, lights and other ladders, and shield rows leave a gap for it. Every ship takes one ladder on each side, and one more on each side for every 14 m of its length, up to three a side. The Meadows ladder is rope with wooden rungs; from the Black Forest on it is all wood and hooks over the side with its tier's metal.
 
+## Docking ramp
+
+A **docking ramp** is a length of the ship's side that folds down to a dock or a beach, so that carts, animals and crew can walk aboard. Every tier but the Meadows has one, from 2.4 m wide in the Black Forest, room for a cart, to 4 m in the Deep North, and a ship takes one on each side. Pick it and look at a side: it moves to the free spot nearest to where you look, where nothing hangs on the side, the deck is fairly level and nothing stands on it just inside.
+
+On a launched ship, stop and press **Use** on the ramp to let it down. It unfolds until it rests on whatever is there, higher or lower than the deck, and on open water hangs just under the surface. While it is down the ship lies moored, level and still, and will not set off; **Use** again raises it, once nobody and nothing is on it. Oars that would be in its way are tossed upright.
+
+Tame animals cannot find their own way on to a ship, so the ramp takes them over, and once aboard they stay where they are: **Shift + Use** on a lowered ramp calls the tame animals on the other side to yours, and an animal that is following you walks over the ramp behind you. A cart is simply pulled over it.
+
+## Hitching posts
+
+A **hitching post** stands on the deck and keeps animals and carts from sliding about or falling overboard. With them aboard, **Use** on the post ties the nearest tame animal or cart within 6 m, up to four to a post, and **Shift + Use** unties them all. What is tied stays where it stood however the ship moves, also while nobody is near. A ship takes one post, and one more for every 8 m of its length, up to four.
+
 ## Turrets and the catapult
 
 A **turret** is the game's ballista on a post standing just outside a side's top edge. Pick the turret and look at a side: it moves to the free spot nearest to where you look, clear of shrouds, braces, lights, ladders and other turrets, and shield rows leave a gap for it. A ship takes one turret for every 9 m of its length, up to four, so a Black Forest ship takes one and the longest Deep North ship four; no Meadows ship is long enough for any. On a launched ship each turret looks out to 40 m for enemies on its side, turns almost straight fore and aft and tilts steeply down, so it can reach a serpent right alongside. It shoots monsters only: never players, tame creatures, animals, or dvergr that have not been angered. It fires the strongest ammunition in the ship's hold, ballista missiles first, then crossbow bolts, then arrows, one from the hold for each shot; with the server setting for ammunition turned off it fires its tier's own ballista missile instead. Hover a turret to see how much ammunition the hold has and what it is aiming at.
 
-A **catapult** (Ashlands and Deep North) is the game's catapult on a turntable on the deck, without its wheels and legs. It stands in place of the foremast: only a ship long enough for two masts takes one, it must stand ahead of every mast, and it takes up one mast's room, so a ship with a catapult carries one mast fewer. The crew works it by hand on a launched ship: hold **Use** on the turntable to turn it left and **Shift + Use** to turn it right, up to well round towards the stern on either side; use a payload from the hotbar on the catapult to load it, by the game's own rules for what fits in its bucket; and **Use** on the catapult to let it loose. It throws as the game's catapult does: its own payloads hurt what they land on, and anything else lands where it falls.
+A **catapult** (Ashlands and Deep North) is the game's catapult on a turntable on the deck, without its wheels and legs. It stands in place of the foremast: only a ship long enough for two masts takes one, it must stand ahead of every mast, and it takes up one mast's room, so a ship with a catapult carries one mast fewer. The crew works it by hand on a launched ship: hold **Use** on the turntable and it turns to the way you look, up to well round towards the stern on either side; use a payload from the hotbar on the catapult to load it, by the game's own rules for what fits in its bucket; and **Use** on the catapult to let it loose. It throws as the game's catapult does: its own payloads hurt what they land on, and anything else lands where it falls.
+
+It throws players too. **Shift + Use** on an empty catapult climbs into its bucket; from there it turns to the way you look, **Use** lets it loose and moving climbs out again. Bring a feather cape: the landing is your own affair.
 
 ## Ceramic hull
 
@@ -79,7 +99,7 @@ Ships built only from Ashlands or Deep North pieces, or plated with ceramic, tak
 ## Configuration
 
 - `BepInEx/config/Shipbuilder/ShipTiers.yaml` holds each tier's materials, piece length, size limits, health, sail power, barrel and crate sizes, how many barrels and crates a ship may carry, colours and hull shape. The file explains every field. The server's copy is sent to every player.
-- The BepInEx config file holds the limits shared by all tiers: the most pieces per ship, the largest hold, how much of a wrecked ship's materials float free, how much of a ship's length each mast, each extra ladder and each turret needs, how far turrets shoot, and whether they need ammunition from the hold.
+- The BepInEx config file holds the limits shared by all tiers: the most pieces per ship, the largest hold, how much of a wrecked ship's materials float free, how much of a ship's length each mast, each extra ladder and each turret needs, how far turrets shoot, whether they need ammunition from the hold, and how much faster oars make a ship. How far the camera zooms out on a big ship is each player's own.
 - `sb-tiers` in the console lists the tiers in use, `sb-stats` the stats of the ship on the nearest slipway, and `sb-ships` the launched ships and stored ship plans in the world.
 
 ## Carvings
