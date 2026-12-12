@@ -28,8 +28,14 @@ namespace Shipbuilder.modules.Geometry {
         public float SailPower;
         public int MastCount;
         public int MastsAllowed;
+        public int TurretCount;
+        public int TurretsAllowed;
         public bool AshlandsReady;
-        public int BarrelSlots;
+        public int StorageSlots;
+        public int Barrels;
+        public int Crates;
+        public int MaxBarrels;
+        public int MaxCrates;
         public int HoldRows;
         public readonly List<string> Problems = new List<string>();
 
@@ -38,12 +44,12 @@ namespace Shipbuilder.modules.Geometry {
 
         internal const int HoldWidth = 8;
 
-        // Rows of the hold for barrels with this many slots between them, no more than `cap` slots allow.
-        internal static int Rows(int barrelSlots, int cap) {
-            if (barrelSlots <= 0) {
+        // Rows of the hold for barrels and crates with this many slots between them, no more than `cap` slots allow.
+        internal static int Rows(int slots, int cap) {
+            if (slots <= 0) {
                 return 0;
             }
-            return Mathf.Clamp(Mathf.CeilToInt(barrelSlots / (float)HoldWidth), 1, Mathf.Max(1, cap / HoldWidth));
+            return Mathf.Clamp(Mathf.CeilToInt(slots / (float)HoldWidth), 1, Mathf.Max(1, cap / HoldWidth));
         }
 
         internal static ShipStats Compute(ShipModel m, int partLimit) {
@@ -86,28 +92,54 @@ namespace Shipbuilder.modules.Geometry {
                 s.Problems.Add($"$sb_problem_toowide ({s.Beam:0.#} / {s.LimitBeam:0.#} m)");
             }
             s.MastCount = m.Count(PartRole.Mast);
-            s.MastsAllowed = Masts.Allowed(s.Length);
+            s.MastsAllowed = Catapults.MastsLeft(m);
             if (s.MastCount > s.MastsAllowed) {
                 s.Problems.Add($"$sb_problem_masts ({s.MastCount} / {s.MastsAllowed})");
             }
             if (Masts.Crowded(m)) {
                 s.Problems.Add("$sb_problem_mastclose");
             }
+            if (m.Count(PartRole.Catapult) > 1 || m.Of(PartRole.Catapult).Any(c => Catapults.Fits(m, c) == false)) {
+                s.Problems.Add("$sb_problem_catapult");
+            }
+            s.TurretCount = m.Count(PartRole.Turret);
+            s.TurretsAllowed = Turrets.Allowed(s.Length);
+            if (s.TurretCount > s.TurretsAllowed) {
+                s.Problems.Add($"$sb_problem_turrets ({s.TurretCount} / {s.TurretsAllowed})");
+            }
             if (s.Parts > partLimit) {
                 s.Problems.Add($"$sb_problem_toomany ({s.Parts} / {partLimit})");
             }
-            List<PartRecord> barrels = m.Of(PartRole.Barrel).ToList();
-            if (barrels.Any(b => m.DeckCovers(b.Z) == false)) {
+            List<PartRecord> stored = m.Parts.Where(p => p.Def.OnDeck).ToList();
+            if (stored.Any(p => Stowage.Covered(m, p.Def, p.Z) == false)) {
                 s.Problems.Add("$sb_problem_barreldeck");
             }
-            s.BarrelSlots = barrels.Sum(b => b.Def.BarrelWidth * b.Def.BarrelHeight);
-            s.HoldRows = Rows(s.BarrelSlots, ValConfig.MaxHoldSlots.Value);
+            s.Barrels = m.Count(PartRole.Barrel);
+            s.Crates = m.Count(PartRole.Crate);
+            s.MaxBarrels = Stowage.Limit(m, PartRole.Barrel);
+            s.MaxCrates = Stowage.Limit(m, PartRole.Crate);
+            if (s.Barrels > s.MaxBarrels) {
+                s.Problems.Add($"$sb_problem_barrels ({s.Barrels} / {s.MaxBarrels})");
+            }
+            if (s.Crates > s.MaxCrates) {
+                s.Problems.Add($"$sb_problem_crates ({s.Crates} / {s.MaxCrates})");
+            }
+            s.StorageSlots = stored.Sum(p => p.Def.StorageWidth * p.Def.StorageHeight);
+            if (m.Parts.Any(p => (p.Def.IsLight && Lights.MountOf(m, p) == null) || (p.Def.Role == PartRole.Shields && Shields.SideOf(m, p) == 0f)
+                || (p.Def.Role == PartRole.Ladder && Ladders.SpotOf(m, p) == null) || (p.Def.Role == PartRole.Turret && Turrets.SpotOf(m, p) == null))) {
+                s.Problems.Add("$sb_problem_nomount");
+            }
+            int ladders = Mathf.Max(Ladders.On(m, 1f).Count, Ladders.On(m, -1f).Count);
+            if (ladders > Ladders.PerSide(m)) {
+                s.Problems.Add($"$sb_problem_ladders ({ladders} / {Ladders.PerSide(m)})");
+            }
+            s.HoldRows = Rows(s.StorageSlots, ValConfig.MaxHoldSlots.Value);
 
             foreach (PartRecord p in m.Parts) {
                 float health = ShipHealth(p);
                 s.MaxHealth += health;
                 s.Health += health * Mathf.Clamp01(p.HealthFraction);
-                s.Weight += PartWeight(m, p);
+                s.Weight += PartWeight(m, p) * (CeramicHull.On(p) ? CeramicHull.WeightFactor : 1f);
             }
             foreach (PartRecord sail in m.Of(PartRole.Sail)) {
                 PartRecord mast = m.MastAt(sail.Z);
@@ -119,8 +151,10 @@ namespace Shipbuilder.modules.Geometry {
                 s.SailArea += area;
                 s.SailPower += area * sail.Shape.SailPower;
             }
-            s.AshlandsReady = m.Parts.Where(p => p.Def.Role == PartRole.Keel || p.Def.Role == PartRole.Hull || p.Def.Role == PartRole.Strake || p.Def.Role == PartRole.Bow || p.Def.Role == PartRole.Stern)
-                .All(p => p.Shape.AshlandsReady);
+            // Plating all over shields the keel under it too.
+            List<PartRecord> planking = m.Parts.Where(p => CeramicHull.Takes(p.Def.Role)).ToList();
+            bool plated = planking.Count > 0 && planking.All(CeramicHull.On);
+            s.AshlandsReady = planking.All(p => p.Shape.AshlandsReady || CeramicHull.On(p)) && m.Of(PartRole.Keel).All(p => p.Shape.AshlandsReady || plated);
 
             s.Depth = m.Top(m.Mid);
             float depth = m.DepthAt(m.Mid);
@@ -178,9 +212,14 @@ namespace Shipbuilder.modules.Geometry {
                 case PartRole.Mast: h = 15f; break;
                 case PartRole.Helm: h = 10f; break;
                 case PartRole.Barrel: h = 5f; break;
+                case PartRole.Crate: h = 6f; break;
+                case PartRole.Shields: h = 20f; break;
+                case PartRole.Ladder: h = 4f; break;
+                case PartRole.Turret: h = 12f; break;
+                case PartRole.Catapult: h = 40f; break;
                 default: h = 2f; break;
             }
-            return h * p.Shape.HealthFactor;
+            return h * p.Shape.HealthFactor * (CeramicHull.On(p) ? CeramicHull.HealthFactor : 1f);
         }
 
         // Health of the piece itself while it stands on the slipway.
@@ -196,7 +235,8 @@ namespace Shipbuilder.modules.Geometry {
                 case PartRole.Strake:
                 case PartRole.Deck:
                 case PartRole.Helm:
-                case PartRole.Barrel: h = 150f; break;
+                case PartRole.Barrel:
+                case PartRole.Crate: h = 150f; break;
                 case PartRole.Rail: h = 100f; break;
                 default: h = 60f; break;
             }
@@ -232,7 +272,20 @@ namespace Shipbuilder.modules.Geometry {
                     MastSize sail = Masts.Size(m, m.MastAt(p.Z) ?? p);
                     return 2f * sail.SailWidth * sail.SailHeight;
                 case PartRole.Barrel:
-                    return 30f + 2f * p.Def.BarrelWidth * p.Def.BarrelHeight;
+                    return 30f + 2f * p.Def.StorageWidth * p.Def.StorageHeight;
+                case PartRole.Crate:
+                    return 40f + 2f * p.Def.StorageWidth * p.Def.StorageHeight;
+                case PartRole.Lantern:
+                case PartRole.MistLight:
+                    return 8f;
+                case PartRole.Shields:
+                    return 30f;
+                case PartRole.Ladder:
+                    return 15f;
+                case PartRole.Turret:
+                    return 120f;
+                case PartRole.Catapult:
+                    return 900f;
                 default:
                     return 40f;
             }

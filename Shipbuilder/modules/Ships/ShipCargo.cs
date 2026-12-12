@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Shipbuilder.modules.Ships {
 
     // A ship may have only one Container (a second registers the same RPCs again and throws), so all its barrels
-    // share one hold. These run on the server, on the inventories saved in the world's data.
+    // and crates share one hold. These run on the server, on the inventories saved in the world's data.
     internal static class ShipCargo {
         internal const string HoldName = "$sb_hold";
         internal const string CratePrefab = "CargoCrate";

@@ -53,6 +53,12 @@ namespace Shipbuilder.modules.Tiers {
                     tier.BarrelWidth = builtIn.Tiers[key].BarrelWidth;
                     tier.BarrelHeight = builtIn.Tiers[key].BarrelHeight;
                 }
+                if (tier.CrateWidth <= 0 || tier.CrateHeight <= 0) {
+                    tier.CrateWidth = builtIn.Tiers[key].CrateWidth;
+                    tier.CrateHeight = builtIn.Tiers[key].CrateHeight;
+                }
+                tier.MaxBarrels ??= builtIn.Tiers[key].MaxBarrels;
+                tier.MaxCrates ??= builtIn.Tiers[key].MaxCrates;
                 tier.Key = key;
                 tier.Level = level;
                 tiers.Add(tier);
@@ -87,6 +93,10 @@ namespace Shipbuilder.modules.Tiers {
                 if (tier.SailPower < 0f) { report.Error($"tier '{name}' has a negative SailPower"); }
                 if (tier.BarrelWidth < 0 || tier.BarrelWidth > 8) { report.Error($"tier '{name}' has a BarrelWidth outside 1 - 8"); }
                 if (tier.BarrelHeight < 0 || tier.BarrelHeight > 8) { report.Error($"tier '{name}' has a BarrelHeight outside 1 - 8"); }
+                if (tier.CrateWidth < 0 || tier.CrateWidth > 8) { report.Error($"tier '{name}' has a CrateWidth outside 1 - 8"); }
+                if (tier.CrateHeight < 0 || tier.CrateHeight > 8) { report.Error($"tier '{name}' has a CrateHeight outside 1 - 8"); }
+                if (tier.MaxBarrels < 0 || tier.MaxBarrels > 20) { report.Error($"tier '{name}' has a MaxBarrels outside 0 - 20"); }
+                if (tier.MaxCrates < 0 || tier.MaxCrates > 20) { report.Error($"tier '{name}' has a MaxCrates outside 0 - 20"); }
                 foreach (string color in new[] { tier.WoodColor, tier.MetalColor, tier.SailColor }) {
                     if (ColorUtility.TryParseHtmlString(color ?? "", out _) == false) {
                         report.Warn($"tier '{name}' has colour '{color}', which is not #RRGGBB. Its built-in colour is used.");
@@ -121,43 +131,43 @@ namespace Shipbuilder.modules.Tiers {
                 Tiers = new Dictionary<string, ShipTier>() {
                     { "Meadows", new ShipTier() {
                         Wood = "Wood", Reinforcement = "Resin", SailCloth = "LeatherScraps",
-                        SegmentLength = 0.5f, MaxLength = 8f, MaxBeam = 3f, HealthFactor = 1f, SailPower = 1f, BarrelWidth = 4, BarrelHeight = 2,
+                        SegmentLength = 0.5f, MaxLength = 8f, MaxBeam = 3f, HealthFactor = 1f, SailPower = 1f, BarrelWidth = 4, BarrelHeight = 2, CrateWidth = 5, CrateHeight = 2, MaxBarrels = 2, MaxCrates = 1,
                         WoodColor = "#B08850", MetalColor = "#C98A2E", SailColor = "#8A6A4A",
                         Profile = new HullProfile() { Depth = 1f, Deadrise = 0f, Bilge = 0.1f, Flare = 5f, SheerRise = 0.4f, StrakeHeight = 0.3f } } },
                     { "BlackForest", new ShipTier() {
                         Wood = "FineWood", Reinforcement = "BronzeNails", SailCloth = "DeerHide",
-                        SegmentLength = 1f, MaxLength = 12f, MaxBeam = 4f, HealthFactor = 1.1f, SailPower = 1.2f, BarrelWidth = 5, BarrelHeight = 2,
+                        SegmentLength = 1f, MaxLength = 12f, MaxBeam = 4f, HealthFactor = 1.1f, SailPower = 1.2f, BarrelWidth = 5, BarrelHeight = 2, CrateWidth = 6, CrateHeight = 2, MaxBarrels = 2, MaxCrates = 1,
                         WoodColor = "#946842", MetalColor = "#B08D57", SailColor = "#C2A27A",
                         Profile = new HullProfile() { Depth = 1.3f, Deadrise = 10f, Bilge = 0.5f, Flare = 10f, SheerRise = 1f, StrakeHeight = 0.4f } } },
                     { "Swamp", new ShipTier() {
                         Wood = "ElderBark", Reinforcement = "IronNails", SailCloth = "TrollHide",
-                        SegmentLength = 2f, MaxLength = 18f, MaxBeam = 5f, HealthFactor = 1.25f, SailPower = 1.45f, BarrelWidth = 5, BarrelHeight = 3,
+                        SegmentLength = 2f, MaxLength = 18f, MaxBeam = 5f, HealthFactor = 1.25f, SailPower = 1.45f, BarrelWidth = 5, BarrelHeight = 3, CrateWidth = 6, CrateHeight = 3, MaxBarrels = 2, MaxCrates = 1,
                         WoodColor = "#5E4A36", MetalColor = "#6B6E70", SailColor = "#5D7A86",
                         Profile = new HullProfile() { Depth = 1.7f, Deadrise = 15f, Bilge = 0.6f, Flare = 12f, SheerRise = 1.5f, StrakeHeight = 0.5f } } },
                     { "Mountain", new ShipTier() {
                         Wood = "RoundLog", Reinforcement = "Silver", SailCloth = "JuteRed",
-                        SegmentLength = 3f, MaxLength = 22f, MaxBeam = 6f, HealthFactor = 1.45f, SailPower = 1.7f, BarrelWidth = 6, BarrelHeight = 3,
+                        SegmentLength = 3f, MaxLength = 22f, MaxBeam = 6f, HealthFactor = 1.45f, SailPower = 1.7f, BarrelWidth = 6, BarrelHeight = 3, CrateWidth = 7, CrateHeight = 3, MaxBarrels = 2, MaxCrates = 1,
                         WoodColor = "#B08A66", MetalColor = "#C9D1D8", SailColor = "#A3322B",
                         Profile = new HullProfile() { Depth = 2.1f, Deadrise = 18f, Bilge = 0.65f, Flare = 14f, SheerRise = 2f, StrakeHeight = 0.5f } } },
                     { "Plains", new ShipTier() {
                         Wood = "FineWood", Reinforcement = "BlackMetal", SailCloth = "LinenThread",
-                        SegmentLength = 4f, MaxLength = 26f, MaxBeam = 7f, HealthFactor = 1.7f, SailPower = 2f, BarrelWidth = 6, BarrelHeight = 4,
+                        SegmentLength = 4f, MaxLength = 26f, MaxBeam = 7f, HealthFactor = 1.7f, SailPower = 2f, BarrelWidth = 6, BarrelHeight = 4, CrateWidth = 7, CrateHeight = 4, MaxBarrels = 2, MaxCrates = 1,
                         WoodColor = "#4A382C", MetalColor = "#2B2E31", SailColor = "#E6DCC3",
                         Profile = new HullProfile() { Depth = 2.5f, Deadrise = 20f, Bilge = 0.7f, Flare = 15f, SheerRise = 2.7f, StrakeHeight = 0.6f } } },
                     { "Mistlands", new ShipTier() {
                         Wood = "YggdrasilWood", Reinforcement = "Eitr", SailCloth = "JuteBlue",
-                        SegmentLength = 6f, MaxLength = 30f, MaxBeam = 8f, HealthFactor = 2f, SailPower = 2.35f, BarrelWidth = 7, BarrelHeight = 4,
-                        WoodColor = "#AE8444", MetalColor = "#46B4F0", SailColor = "#2F4F8F",
+                        SegmentLength = 6f, MaxLength = 30f, MaxBeam = 8f, HealthFactor = 2f, SailPower = 2.35f, BarrelWidth = 7, BarrelHeight = 4, CrateWidth = 8, CrateHeight = 4, MaxBarrels = 2, MaxCrates = 1,
+                        WoodColor = "#AE8444", MetalColor = "#FFFFFF", SailColor = "#2F4F8F",
                         Profile = new HullProfile() { Depth = 3f, Deadrise = 22f, Bilge = 0.75f, Flare = 16f, SheerRise = 3.5f, StrakeHeight = 0.7f } } },
                     { "Ashlands", new ShipTier() {
                         Wood = "Blackwood", Reinforcement = "FlametalNew", SailCloth = "AskHide",
-                        SegmentLength = 8f, MaxLength = 34f, MaxBeam = 9f, HealthFactor = 2.3f, SailPower = 2.7f, AshlandsReady = true, BarrelWidth = 8, BarrelHeight = 4,
-                        WoodColor = "#3A2724", MetalColor = "#E0652A", SailColor = "#6E3B2C",
+                        SegmentLength = 8f, MaxLength = 34f, MaxBeam = 9f, HealthFactor = 2.3f, SailPower = 2.7f, AshlandsReady = true, BarrelWidth = 8, BarrelHeight = 4, CrateWidth = 8, CrateHeight = 5, MaxBarrels = 2, MaxCrates = 1,
+                        WoodColor = "#3A2724", MetalColor = "#FFFFFF", SailColor = "#6E3B2C",
                         Profile = new HullProfile() { Depth = 3.7f, Deadrise = 25f, Bilge = 0.8f, Flare = 18f, SheerRise = 4.5f, StrakeHeight = 0.8f } } },
                     { "DeepNorth", new ShipTier() {
                         Wood = "Frostwood", Reinforcement = "Gold", SailCloth = "SealHide",
-                        SegmentLength = 10f, MaxLength = 40f, MaxBeam = 10f, HealthFactor = 2.6f, SailPower = 3.1f, AshlandsReady = true, BarrelWidth = 8, BarrelHeight = 5,
-                        WoodColor = "#8D6F52", MetalColor = "#C23B3B", SailColor = "#8F9BA3",
+                        SegmentLength = 10f, MaxLength = 40f, MaxBeam = 10f, HealthFactor = 2.6f, SailPower = 3.1f, AshlandsReady = true, BarrelWidth = 8, BarrelHeight = 5, CrateWidth = 8, CrateHeight = 6, MaxBarrels = 2, MaxCrates = 1,
+                        WoodColor = "#8D6F52", MetalColor = "#FFFFFF", SailColor = "#8F9BA3",
                         Profile = new HullProfile() { Depth = 4.6f, Deadrise = 28f, Bilge = 0.85f, Flare = 20f, SheerRise = 6f, StrakeHeight = 0.8f } } },
                 },
             };
@@ -180,10 +190,16 @@ namespace Shipbuilder.modules.Tiers {
 #   SailPower      number Multiplies the push of the tier's sails.
 #   AshlandsReady  bool   A hull made only of this tier or better takes no damage from Ashlands water.
 #   BarrelWidth    slots  Width of the tier's cargo barrel inventory, 1 - 8.
-#   BarrelHeight   slots  Rows of the tier's cargo barrel inventory, 1 - 8. Barrels already built change
-#                         size the next time they load; a ship's hold keeps the size it was launched with.
+#   BarrelHeight   slots  Rows of the tier's cargo barrel inventory, 1 - 8.
+#   CrateWidth     slots  Width of the tier's cargo crate inventory, 1 - 8.
+#   CrateHeight    slots  Rows of the tier's cargo crate inventory, 1 - 8. Barrels and crates already built
+#                         change size the next time they load; a ship's hold keeps the size it was launched with.
+#   MaxBarrels     count  Most cargo barrels, of any tier, a ship whose lowest-tier keel segment is this tier
+#                         may carry, 0 - 20.
+#   MaxCrates      count  Most cargo crates such a ship may carry, 0 - 20.
 #   WoodColor      #RRGGBB Tint of the tier's wood.
-#   MetalColor     #RRGGBB Tint of the tier's fittings.
+#   MetalColor     #RRGGBB Tint of the tier's fittings. Eitr, flametal and bloodgold fittings are drawn in their
+#                         own colours, which white leaves as they are.
 #   SailColor      #RRGGBB Tint of the tier's sails.
 #   Profile               Cross-section of the tier's ribs, bow and stern:
 #     Depth        metres Keel to gunwale at the middle of the ship. The deck and how deep the ship floats

@@ -91,6 +91,7 @@ namespace Shipbuilder.modules.Ships {
             }
 
             go.AddComponent<BakedShip>();
+            go.AddComponent<ShipGuns>();
             PrefabManager.Instance.AddPrefab(new CustomPrefab(go, false));
         }
 

@@ -185,11 +185,12 @@ namespace Shipbuilder.modules.Transactions {
                 parts.Add((zdo, new PartRecord {
                     Def = def,
                     Shape = def.Shape,
-                    X = def.OnDeck ? local.x : 0f,
+                    X = def.FreeX ? local.x : 0f,
                     Z = local.z,
                     Creator = zdo.GetLong(ZDOVars.s_creator),
                     CreatorIndex = zdo.GetInt(ZDOVars.s_creatorIndex, -1),
                     HealthFraction = Mathf.Clamp01(zdo.GetFloat(ZDOVars.s_health, maxHealth) / maxHealth),
+                    Look = zdo.GetInt(ShipPart.LookKey),
                 }));
             }
             return parts;
@@ -214,8 +215,8 @@ namespace Shipbuilder.modules.Transactions {
             if (stats.CanLaunch == false) {
                 return stats.Problems[0];
             }
-            List<(ZDO zdo, PartRecord record)> barrels = parts.Where(p => p.record.Def.OnDeck).OrderBy(p => p.record.Z).ThenBy(p => p.record.X).ToList();
-            if (barrels.Any(b => b.zdo.GetInt(ZDOVars.s_inUse) == 1)) {
+            List<(ZDO zdo, PartRecord record)> stores = parts.Where(p => p.record.Def.OnDeck).OrderBy(p => p.record.Z).ThenBy(p => p.record.X).ToList();
+            if (stores.Any(b => b.zdo.GetInt(ZDOVars.s_inUse) == 1)) {
                 return "$sb_problem_barrelopen";
             }
             float halfBeam = stats.Beam * 0.5f + 0.2f;
@@ -228,10 +229,10 @@ namespace Shipbuilder.modules.Transactions {
             }
 
             Inventory hold = new Inventory(ShipCargo.HoldName, null, ShipStats.HoldWidth, Mathf.Max(1, stats.HoldRows));
-            foreach ((ZDO zdo, PartRecord record) in barrels) {
-                Inventory barrel = ShipCargo.Read(zdo, record.Def.NameToken, record.Def.BarrelWidth, record.Def.BarrelHeight);
-                ShipCargo.Move(barrel, new[] { hold });
-                if (barrel.NrOfItems() > 0) {
+            foreach ((ZDO zdo, PartRecord record) in stores) {
+                Inventory store = ShipCargo.Read(zdo, record.Def.NameToken, record.Def.StorageWidth, record.Def.StorageHeight);
+                ShipCargo.Move(store, new[] { hold });
+                if (store.NrOfItems() > 0) {
                     return "$sb_problem_cargo";
                 }
             }
@@ -324,7 +325,9 @@ namespace Shipbuilder.modules.Transactions {
             if (Vector3.Distance(ship.GetPosition(), end) > HaulOutReach(size, header.Length)) {
                 return "$sb_msg_noship";
             }
-            float speed = Mathf.Max(ship.GetVec3(ZDOVars.s_bodyVelHash, Vector3.zero).magnitude, ship.GetVec3(ZDOVars.s_velHash, Vector3.zero).magnitude);
+            // Over the water only: a ship heaving on storm waves at the slipway's end is stopped.
+            Vector3 body = ship.GetVec3(ZDOVars.s_bodyVelHash, Vector3.zero), moved = ship.GetVec3(ZDOVars.s_velHash, Vector3.zero);
+            float speed = Mathf.Max(new Vector2(body.x, body.z).magnitude, new Vector2(moved.x, moved.z).magnitude);
             if (speed > 1.5f) {
                 return "$sb_msg_moving";
             }
@@ -349,7 +352,7 @@ namespace Shipbuilder.modules.Transactions {
                 ship.GetInt($"{nameof(Container)}.{nameof(Container.m_width)}", ShipStats.HoldWidth),
                 ship.GetInt($"{nameof(Container)}.{nameof(Container.m_height)}", 1));
             int cargo = hold.NrOfItems();
-            List<(ZDO zdo, Inventory inventory)> barrels = new List<(ZDO, Inventory)>();
+            List<(ZDO zdo, Inventory inventory)> stores = new List<(ZDO, Inventory)>();
             foreach (PartRecord record in blueprint.ToModel().Parts) {
                 Vector3 position = slipway.GetPosition() + rotation * new Vector3(record.X, size.KeelTop, record.Z);
                 ZDO part = ZDOMan.instance.CreateNewZDO(position, record.Def.PrefabHash);
@@ -364,19 +367,22 @@ namespace Shipbuilder.modules.Transactions {
                 if (fraction < 0.999f) {
                     part.Set(ZDOVars.s_health, ShipStats.PieceHealth(record.Def) * fraction);
                 }
+                if (record.Look != 0) {
+                    part.Set(ShipPart.LookKey, record.Look);
+                }
                 if (record.Def.OnDeck) {
-                    barrels.Add((part, new Inventory(record.Def.NameToken, null, record.Def.BarrelWidth, record.Def.BarrelHeight)));
+                    stores.Add((part, new Inventory(record.Def.NameToken, null, record.Def.StorageWidth, record.Def.StorageHeight)));
                 }
             }
-            ShipCargo.Move(hold, barrels.Select(b => b.inventory).ToList());
-            foreach ((ZDO zdo, Inventory inventory) in barrels.Where(b => b.inventory.NrOfItems() > 0)) {
+            ShipCargo.Move(hold, stores.Select(b => b.inventory).ToList());
+            foreach ((ZDO zdo, Inventory inventory) in stores.Where(b => b.inventory.NrOfItems() > 0)) {
                 zdo.Set(ZDOVars.s_items, ShipCargo.Bytes(inventory));
             }
             int crates = ShipCargo.SpillIntoCrates(hold, slipway.GetPosition() + rotation * new Vector3(size.Width * 0.5f + 1.5f, 1f, 0f));
 
             ship.SetOwner(ZDOMan.GetSessionID());
             ZDOMan.instance.DestroyZDO(ship);
-            Logger.LogInfo($"Hauled out a ship of {blueprint.Parts.Count} pieces at {fraction:P0} health; {cargo} stacks of cargo went into {barrels.Count} barrels and {crates} crates.");
+            Logger.LogInfo($"Hauled out a ship of {blueprint.Parts.Count} pieces at {fraction:P0} health; {cargo} stacks of cargo went into {stores.Count} barrels and crates on deck and {crates} floating crates.");
             return null;
         }
     }

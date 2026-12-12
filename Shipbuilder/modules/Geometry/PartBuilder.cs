@@ -43,6 +43,13 @@ namespace Shipbuilder.modules.Geometry {
                 case PartRole.Sail: Masts.Sail(g, model, part); break;
                 case PartRole.Helm: Helm(g, model, part); break;
                 case PartRole.Barrel: Barrel(g, model, part); break;
+                case PartRole.Crate: Crate(g, model, part); break;
+                case PartRole.Lantern:
+                case PartRole.MistLight: Lights.Build(g, model, part); break;
+                case PartRole.Shields: Shields.Build(g, model, part); break;
+                case PartRole.Ladder: Ladders.Build(g, model, part); break;
+                case PartRole.Turret: Turrets.Build(g, model, part); break;
+                case PartRole.Catapult: Catapults.Build(g, model, part); break;
             }
             return g;
         }
@@ -110,10 +117,12 @@ namespace Shipbuilder.modules.Geometry {
         private static void Hull(PartGeometry g, ShipModel model, PartRecord p) {
             List<float> zs = Steps(p.ZMin, p.ZMax);
             List<Vector2[]> rings = zs.Select(z => Ring(model, z)).ToList();
-            Planking(g.Mesh(MatKind.Wood), zs, rings, PlankEdges(model, true, false), 0, model.StrakeAt(p.Z) <= 0.01f);
+            Planking(g.Mesh(Planks(p)), g.Mesh(MatKind.Wood), zs, rings, PlankEdges(model, true, false), 0, model.StrakeAt(p.Z) <= 0.01f);
             GunwaleCap(g, model, zs, rings, z => model.StrakeAt(z) > 0.01f);
             HullBoxes(g, Ring(model, p.Z), p.ZMin, p.ZMax);
         }
+
+        private static MatKind Planks(PartRecord p) => CeramicHull.On(p) ? MatKind.Ceramic : MatKind.Wood;
 
         // Boxes along the side up to the top of the hull planking, and up the upper strake when the outline has one.
         private static void HullBoxes(PartGeometry g, Vector2[] ring, float zMin, float zMax) {
@@ -165,7 +174,8 @@ namespace Shipbuilder.modules.Geometry {
         // edge stands out over the top of the plank below, except at the keel, and a strip closes the top edge.
         // Planks are counted up from the keel from `firstPlank`, so a strake's carry on from the hull's and each
         // plank keeps its place on the texture from piece to piece; `topPlank` says the last one is the side's top.
-        private static void Planking(MeshData mesh, List<float> zs, List<Vector2[]> rings, List<float> edges, int firstPlank, bool topPlank) {
+        // The inboard faces and the top edge go to `inside`, which is wood even where `mesh` is ceramic plating.
+        private static void Planking(MeshData mesh, MeshData inside, List<float> zs, List<Vector2[]> rings, List<float> edges, int firstPlank, bool topPlank) {
             int rows = zs.Count;
             int planks = edges.Count - 1;
             foreach (float sx in Sides) {
@@ -202,19 +212,19 @@ namespace Shipbuilder.modules.Geometry {
                             Vector2 point = At(rings[j], along[c]);
                             Vector2 normal = NormalAt(rings[j], along[c]);
                             outer[j, c] = mesh.Add(Side(point + normal * (lap * (1f - t)), zs[j]), Uv(j, along[c]));
-                            inner[j, c] = mesh.Add(Side(point - normal * Skin, zs[j]), Uv(j, along[c]));
+                            inner[j, c] = inside.Add(Side(point - normal * Skin, zs[j]), Uv(j, along[c]));
                         }
                         if (lap > 0f) {
                             foot[j] = mesh.Add(Side(At(rings[j], e0), zs[j]), Uv(j, e0));
                         }
-                        outerTop[j] = outer[j, along.Count - 1];
+                        outerTop[j] = inside == mesh ? outer[j, along.Count - 1] : inside.Add(mesh.Vertices[outer[j, along.Count - 1]], mesh.Uvs[outer[j, along.Count - 1]]);
                         innerTop[j] = inner[j, along.Count - 1];
                     }
                     for (int j = 0; j + 1 < rows; j++) {
                         for (int c = 0; c + 1 < along.Count; c++) {
                             Vector3 outward = Facing(NormalAt(rings[j], (along[c] + along[c + 1]) * 0.5f));
                             mesh.Quad(outer[j, c], outer[j, c + 1], outer[j + 1, c + 1], outer[j + 1, c], outward);
-                            mesh.Quad(inner[j, c], inner[j, c + 1], inner[j + 1, c + 1], inner[j + 1, c], -outward);
+                            inside.Quad(inner[j, c], inner[j, c + 1], inner[j + 1, c + 1], inner[j + 1, c], -outward);
                         }
                         if (lap > 0f) {
                             Vector2 down = At(rings[j], e0 - 0.05f) - At(rings[j], e0 + 0.05f);
@@ -226,7 +236,7 @@ namespace Shipbuilder.modules.Geometry {
                     continue;
                 }
                 for (int j = 0; j + 1 < rows; j++) {
-                    mesh.Quad(outerTop[j], innerTop[j], innerTop[j + 1], outerTop[j + 1], Vector3.up);
+                    inside.Quad(outerTop[j], innerTop[j], innerTop[j + 1], outerTop[j + 1], Vector3.up);
                 }
             }
         }
@@ -236,6 +246,7 @@ namespace Shipbuilder.modules.Geometry {
         // strip beside it.
         internal static Vector2 StripUv(int strip, float along, float across) =>
             new Vector2(along / StripLength, (strip + Mathf.Lerp(0.03f, 0.97f, Mathf.Clamp01(across))) * 0.25f);
+
 
         // Each plank starts somewhere else along its strip, so the joints in neighbouring planks do not line up.
         // Hashed rather than stepped by a fixed amount, which lines the joints and nails up into diagonals.
@@ -256,19 +267,6 @@ namespace Shipbuilder.modules.Geometry {
             int i = Mathf.Clamp(Mathf.FloorToInt(at), 0, ring.Length - 2);
             Vector2 n = Vector2.Lerp(Outward(ring, i), Outward(ring, i + 1), at - i);
             return n.sqrMagnitude < 1e-8f ? Vector2.right : n.normalized;
-        }
-
-        private static float[] Arcs(Vector2[] ring) {
-            float[] arcs = new float[ring.Length];
-            for (int i = 1; i < ring.Length; i++) {
-                arcs[i] = arcs[i - 1] + (ring[i] - ring[i - 1]).magnitude;
-            }
-            return arcs;
-        }
-
-        private static float ArcAt(float[] arcs, float at) {
-            int i = Mathf.Clamp(Mathf.FloorToInt(at), 0, arcs.Length - 2);
-            return Mathf.LerpUnclamped(arcs[i], arcs[i + 1], at - i);
         }
 
         // The trim along the top edge, as bold as the ship's main tier: a pale cap over a dark wale on the
@@ -331,6 +329,27 @@ namespace Shipbuilder.modules.Geometry {
             return ring[last] + down * (trim.WaleHeight * 0.5f + 0.02f) + Outward(ring, last) * (Lap * 0.5f + trim.WaleDepth * 0.5f);
         }
 
+        // The top of the side at z, which way the side faces there and which way it runs down, and how far its
+        // wale stands out from it: where shields hang.
+        // The top of the planking at z, which way the side faces there, the way down it, how far the wale stands
+        // out from it, and the height of the side's highest edge: the cap, or a rail along it. Past the keel's
+        // ends z runs on along the bow or stern.
+        internal static (Vector2 top, Vector2 outward, Vector2 down, float wale, float edge) SideTop(ShipModel model, float z) {
+            Vector2[] ring = new Vector2[model.OutlinePoints];
+            if (z > model.KeelMax && model.Bow != null) {
+                HullMath.EndSection(model, true, Mathf.Min(1f, (z - model.KeelMax) / model.Bow.Shape.BowLength), ring);
+            } else if (z < model.KeelMin && model.Stern != null) {
+                HullMath.EndSection(model, false, Mathf.Min(1f, (model.KeelMin - z) / model.Stern.Shape.SternLength), ring);
+            } else {
+                model.Outline(Mathf.Clamp(z, model.KeelMin, model.KeelMax), ring);
+            }
+            int last = TopIndex(ring);
+            TrimSize trim = Trim(model);
+            float rail = model.Of(PartRole.Rail).Any(r => z >= r.ZMin - 0.01f && z <= r.ZMax + 0.01f) ? 0.1f : 0f;
+            float edge = CapAt(ring, trim).y + trim.CapHeight * 0.5f + rail;
+            return (ring[last], Outward(ring, last), (ring[last - 1] - ring[last]).normalized, Lap + trim.WaleDepth, edge);
+        }
+
         // Where no strake stands the outline's strake point sits on the hull's top, so the top edge is the last
         // point that differs from the one below it.
         private static int TopIndex(Vector2[] ring) {
@@ -346,7 +365,7 @@ namespace Shipbuilder.modules.Geometry {
             List<float> zs = Steps(p.ZMin, p.ZMax);
             List<Vector2[]> outlines = zs.Select(z => model.Outline(z)).ToList();
             List<float> edges = PlankEdges(model, false, true);
-            Planking(g.Mesh(MatKind.Wood), zs, outlines, edges, model.HullPlanks, true);
+            Planking(g.Mesh(Planks(p)), g.Mesh(MatKind.Wood), zs, outlines, edges, model.HullPlanks, true);
             GunwaleCap(g, model, zs, outlines);
             if (p.Shape.Level >= 3) {
                 OarPorts(g.Mesh(MatKind.Dark), model, p, edges);
@@ -609,7 +628,7 @@ namespace Shipbuilder.modules.Geometry {
                 rings.Add(ring);
             }
             float z0 = bow ? model.KeelMax : model.KeelMin;
-            Planking(g.Mesh(MatKind.Wood), zs, rings, PlankEdges(model, true, model.StrakeAt(z0) > 0.01f), 0, true);
+            Planking(g.Mesh(Planks(p)), g.Mesh(MatKind.Wood), zs, rings, PlankEdges(model, true, model.StrakeAt(z0) > 0.01f), 0, true);
             GunwaleCap(g, model, zs, rings);
 
             Ornaments.Add(g, model, p.Shape, bow);
@@ -811,16 +830,12 @@ namespace Shipbuilder.modules.Geometry {
             g.Slab(front, seat - rise * 0.5f, end, floor - rise * 0.5f, -StairHalfWidth, StairHalfWidth, 0.12f);
         }
 
-        internal static float BarrelRadius(int level) => 0.36f + 0.03f * level;
-
-        internal static float BarrelHeight(int level) => 0.9f + 0.06f * level;
-
         // On land, with no ship under it, a barrel stands on the ground.
         private static void Barrel(PartGeometry g, ShipModel model, PartRecord p) {
             const int sides = 12, rings = 6;
-            float r = BarrelRadius(p.Shape.Level);
-            float h = BarrelHeight(p.Shape.Level);
-            Vector3 bottom = new Vector3(p.X, model.HasKeel ? model.FloorAt(p.Z) : 0f, p.Z);
+            float r = Stowage.BarrelRadius(p.Shape.Level);
+            float h = Stowage.BarrelHeight(p.Shape.Level);
+            Vector3 bottom = new Vector3(p.X, model.HasKeel ? Stowage.Floor(model, p.Def, p.Z) : 0f, p.Z);
             float RadiusAt(float t) => r * (0.84f + 0.16f * Mathf.Sin(Mathf.PI * t));
 
             MeshData wood = g.Mesh(MatKind.Wood);
@@ -861,6 +876,60 @@ namespace Shipbuilder.modules.Geometry {
                 dark.Cylinder(bottom + Vector3.up * (t * h - 0.04f), 0.08f, RadiusAt(t) + 0.015f, sides);
             }
             g.Box(bottom + Vector3.up * (h * 0.5f), new Vector3(r * 1.8f, h, r * 1.8f), Quaternion.identity);
+        }
+
+        // Planked sides between dark corner posts and rims, a boarded lid, and the tier's lashings or fittings. On
+        // land, with no ship under it, a crate stands on the ground.
+        private static void Crate(PartGeometry g, ShipModel model, PartRecord p) {
+            const float post = 0.09f, lid = 0.05f, rim = 0.08f;
+            float a = Stowage.CrateHalf(p.Shape.Level);
+            float h = Stowage.CrateHeight(p.Shape.Level);
+            float top = h + lid;
+            Vector3 bottom = new Vector3(p.X, model.HasKeel ? Stowage.Floor(model, p.Def, p.Z) : 0f, p.Z);
+
+            MeshData wood = g.Mesh(MatKind.Wood);
+            int rows = Mathf.Max(3, Mathf.RoundToInt(h / 0.24f));
+            for (int f = 0; f < Stowage.Faces.Length; f++) {
+                Vector3 outward = Stowage.Faces[f];
+                Vector3 along = Vector3.Cross(Vector3.up, outward);
+                Vector3 corner = bottom + outward * a - along * a;
+                for (int i = 0; i < rows; i++) {
+                    Plank(wood, corner + Vector3.up * (h * i / rows), along, Vector3.up, 2f * a, h / rows, outward, PlankShift(300 + f * 16 + i));
+                }
+                Plank(wood, corner + Vector3.up * h, along, Vector3.up, 2f * a, lid, outward, PlankShift(380 + f));
+            }
+            int boards = Mathf.Max(3, Mathf.RoundToInt(2f * a / BoardWidth));
+            for (int i = 0; i < boards; i++) {
+                Plank(wood, bottom + new Vector3(-a + 2f * a * i / boards, top, -a), Vector3.forward, Vector3.right, 2f * a, 2f * a / boards, Vector3.up, PlankShift(400 + i));
+            }
+
+            MeshData dark = g.Mesh(MatKind.Dark);
+            // The posts stand a little proud of the planks, so they hide the corners where the sides meet.
+            float c = a - post * 0.5f + 0.015f;
+            foreach (float sx in Sides) {
+                foreach (float sz in Sides) {
+                    dark.Beam(bottom + new Vector3(sx * c, 0f, sz * c), bottom + new Vector3(sx * c, top, sz * c), Vector3.forward, post, post);
+                }
+            }
+            foreach (Vector3 outward in Stowage.Faces) {
+                Vector3 along = Vector3.Cross(Vector3.up, outward);
+                foreach (float y in new[] { rim * 0.5f, h - rim * 0.5f }) {
+                    Vector3 mid = bottom + outward * (a + 0.01f) + Vector3.up * y;
+                    dark.Beam(mid - along * (c - post * 0.5f), mid + along * (c - post * 0.5f), Vector3.up, 0.03f, rim);
+                }
+            }
+            Fittings.Crate(g, p.Shape, bottom, a, h, top, c, post);
+            g.Box(bottom + Vector3.up * (top * 0.5f), new Vector3(2f * a, top, 2f * a), Quaternion.identity);
+        }
+
+        // One plank face from `start`: `length` along `along` and `width` along `across`, which runs from its lower
+        // edge to its upper one.
+        private static void Plank(MeshData mesh, Vector3 start, Vector3 along, Vector3 across, float length, float width, Vector3 outward, float shift) {
+            int v0 = mesh.Add(start, StripUv(DeckStrip, shift, 0f));
+            int v1 = mesh.Add(start + along * length, StripUv(DeckStrip, shift + length, 0f));
+            int v2 = mesh.Add(start + along * length + across * width, StripUv(DeckStrip, shift + length, 1f));
+            int v3 = mesh.Add(start + across * width, StripUv(DeckStrip, shift, 1f));
+            mesh.Quad(v0, v1, v2, v3, outward);
         }
     }
 }

@@ -9,8 +9,9 @@ using UnityEngine;
 namespace Shipbuilder.modules.Slipways {
 
     // Ship pieces only go on a slipway's centre line, at the joints and ends the ship already has, and the
-    // preview shows each piece in the shape it will take there. Barrels go anywhere on the deck, and off the
-    // slipways are ordinary chests. Anything else is kept out of a slipway's build box.
+    // preview shows each piece in the shape it will take there. Barrels and crates go anywhere on the deck, and
+    // off the slipways are ordinary chests; lanterns and mist lights hang from the mast, bow, helm or side
+    // aimed at, and shield racks along the side. Anything else is kept out of a slipway's build box.
     [HarmonyPatch]
     internal static class PlacementPatch {
         private const float Grid = 0.25f;
@@ -38,6 +39,10 @@ namespace Shipbuilder.modules.Slipways {
                 UpdateDeckGhost(__instance, ghost, part, flashGuardStone);
                 return;
             }
+            if (part.Def.Hung) {
+                UpdateHungGhost(__instance, ghost, part, flashGuardStone);
+                return;
+            }
 
             Slipway slipway = Aim(__instance, out float raw);
             if (slipway == null) {
@@ -55,8 +60,8 @@ namespace Shipbuilder.modules.Slipways {
             SetStatus(__instance, ghost.transform.position, flashGuardStone);
         }
 
-        // The game's own placement has already put a barrel's preview where the player aims, on the deck when
-        // that is what they look at.
+        // The game's own placement has already put a barrel's or crate's preview where the player aims, on the
+        // deck when that is what they look at.
         private static void UpdateDeckGhost(Player player, GameObject ghost, ShipPart part, bool flashGuardStone) {
             Slipway slipway = ghost.activeSelf ? Slipway.At(ghost.transform.position) : null;
             if (slipway == null) {
@@ -70,6 +75,31 @@ namespace Shipbuilder.modules.Slipways {
             Vector3 local = slipway.transform.InverseTransformPoint(ghost.transform.position);
             Vector2? snapped = SnapOnDeck(slipway, part.Def, local.x, local.z, out string why);
             Vector2 at = snapped ?? new Vector2(local.x, local.z);
+            Preview(player, ghost, part, slipway, at.x, at.y);
+            if (snapped == null) {
+                Refuse(player, why);
+                return;
+            }
+            SetStatus(player, ghost.transform.position, flashGuardStone);
+        }
+
+        // A light's, shield row's or ladder's preview moves to the free place nearest where the player aims. The
+        // game has pushed the preview off that point by the preview's own colliders, which are where it hung last
+        // frame, so the place is found from the aim itself or it can flip between two.
+        private static void UpdateHungGhost(Player player, GameObject ghost, ShipPart part, bool flashGuardStone) {
+            Vector3 point = player.PieceRayTest(out Vector3 hit, out _, out _, out _, out _, false) ? hit : ghost.transform.position;
+            Slipway slipway = ghost.activeSelf ? Slipway.At(point) ?? Slipway.At(ghost.transform.position) : null;
+            if (slipway == null) {
+                Refuse(player, "$sb_msg_needslipway");
+                return;
+            }
+            Vector3 aim = slipway.transform.InverseTransformPoint(point) - Vector3.up * slipway.KeelTop;
+            string why;
+            Vector2? snapped = part.Def.IsLight ? Lights.Snap(slipway.Current, aim, out why)?.Anchor
+                : part.Def.Role == PartRole.Ladder ? Ladders.Snap(slipway.Current, aim, out why)
+                : part.Def.Role == PartRole.Turret ? Turrets.Snap(slipway.Current, part.Def, aim, out why)
+                : Shields.Snap(slipway.Current, part.Def, aim, out why);
+            Vector2 at = snapped ?? new Vector2(aim.x, aim.z);
             Preview(player, ghost, part, slipway, at.x, at.y);
             if (snapped == null) {
                 Refuse(player, why);
@@ -228,7 +258,7 @@ namespace Shipbuilder.modules.Slipways {
                     }
                     break;
                 case PartRole.Mast:
-                    if (m.Count(PartRole.Mast) >= Masts.Allowed(m.BowTip - m.SternTip)) {
+                    if (m.Count(PartRole.Mast) >= Catapults.MastsLeft(m)) {
                         why = $"$sb_msg_mastroom ({Masts.LengthPerMast:0.#} m)";
                         return null;
                     }
@@ -237,7 +267,13 @@ namespace Shipbuilder.modules.Slipways {
                         why = $"$sb_msg_mastclose ({Masts.Spacing:0.#} m)";
                         return null;
                     }
+                    if (m.Of(PartRole.Catapult).Any(c => mast > c.Z - Masts.Spacing + 0.01f)) {
+                        why = "$sb_msg_mastcatapult";
+                        return null;
+                    }
                     return mast;
+                case PartRole.Catapult:
+                    return Catapults.Snap(m, def, raw, out why);
                 case PartRole.Helm:
                     if (m.Count(PartRole.Helm) > 0) {
                         why = "$sb_msg_onlyone";
@@ -256,8 +292,8 @@ namespace Shipbuilder.modules.Slipways {
             return candidates.OrderBy(c => Mathf.Abs(c - raw)).First();
         }
 
-        // Where on the deck a barrel aimed at (x, z) may stand, or null with the reason it cannot: on a deck piece,
-        // inside the hull, and clear of other barrels, the masts and the helm.
+        // Where on the deck a barrel or crate aimed at (x, z) may stand, or null with the reason it cannot: on the
+        // deck, inside the hull, and clear of the other barrels and crates, the masts and the helm.
         internal static Vector2? SnapOnDeck(Slipway slipway, PartDef def, float x, float z, out string why) {
             why = null;
             ShipModel m = slipway.Current;
@@ -265,25 +301,32 @@ namespace Shipbuilder.modules.Slipways {
                 why = "$sb_msg_partcap";
                 return null;
             }
+            int most = m.HasKeel ? Stowage.Limit(m, def.Role) : 0;
+            if (m.HasKeel && m.Count(def.Role) >= most) {
+                why = $"$sb_msg_storecap ({m.Count(def.Role)} / {most})";
+                return null;
+            }
             z = Mathf.Round(z / Grid) * Grid;
-            if (m.HasKeel == false || m.DeckCovers(z) == false) {
+            if (m.HasKeel == false || Stowage.Covered(m, def, z) == false) {
                 why = "$sb_msg_needdeck";
                 return null;
             }
-            float r = PartBuilder.BarrelRadius(def.TierLevel);
-            float room = m.FloorHalfWidth(z) - r - 0.05f;
+            float r = Stowage.Reach(def);
+            float room = Stowage.HalfWidth(m, def, z) - r - 0.05f;
             if (room < 0f) {
                 why = "$sb_msg_noroom";
                 return null;
             }
             x = Mathf.Clamp(Mathf.Round(x / Grid) * Grid, -room, room);
-            bool Clear(PartRecord p, float radius) => new Vector2(p.X - x, p.Z - z).magnitude >= r + radius - 0.01f;
+            Vector2 at = new Vector2(x, z);
             bool ClearOfHelm(PartRecord helm) {
                 (float zMin, float zMax, float halfWidth) = PartBuilder.HelmFootprint(m, helm);
                 return Mathf.Abs(x) >= halfWidth + r - 0.01f || z <= zMin - r + 0.01f || z >= zMax + r - 0.01f;
             }
-            if (m.Of(PartRole.Barrel).All(b => Clear(b, PartBuilder.BarrelRadius(b.Def.TierLevel))) == false
-                || m.Of(PartRole.Mast).All(p => Clear(p, 0.3f)) == false || m.Of(PartRole.Helm).All(ClearOfHelm) == false) {
+            if (m.Parts.Where(p => p.Def.OnDeck).All(p => Stowage.Clear(def, at, p.Def, new Vector2(p.X, p.Z))) == false
+                || m.Of(PartRole.Mast).All(p => Stowage.Gap(def, at, new Vector2(p.X, p.Z)) >= 0.3f - 0.01f) == false
+                || m.Of(PartRole.Catapult).All(c => Stowage.Gap(def, at, new Vector2(0f, c.Z)) >= Catapults.Radius(c.Shape) - 0.01f) == false
+                || m.Of(PartRole.Helm).All(ClearOfHelm) == false) {
                 why = "$sb_msg_noroom";
                 return null;
             }

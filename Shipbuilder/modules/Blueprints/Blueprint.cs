@@ -7,16 +7,17 @@ using UnityEngine;
 namespace Shipbuilder.modules.Blueprints {
 
     // Everything needed to rebuild a launched ship's model, or to put its pieces back on a slipway: which
-    // pieces, where along the keel and across the deck, who built them, and the shape of every tier it uses as it was at launch.
+    // pieces, where along the keel and across the deck, who built them, how each was chosen to look, and the shape of every tier it uses as it was at launch.
     // Parts are sorted and positions rounded, so the same ship always gives the same bytes and hash.
     internal sealed class Blueprint {
-        private const byte Version = 4;
+        private const byte Version = 5;
 
         internal struct Entry {
             public int PrefabHash;
             public float X;
             public float Z;
             public short Creator;
+            public int Look;
         }
 
         public readonly List<TierShape> Shapes = new List<TierShape>();
@@ -47,6 +48,7 @@ namespace Shipbuilder.modules.Blueprints {
                     X = Mathf.Round(p.X * 1000f) / 1000f,
                     Z = Mathf.Round((p.Z - center) * 1000f) / 1000f,
                     Creator = creator,
+                    Look = p.Look,
                 });
             }
             bp.Sort();
@@ -65,7 +67,7 @@ namespace Shipbuilder.modules.Blueprints {
             }
             Creators.Clear();
             Creators.AddRange(creators);
-            List<Entry> sorted = Parts.OrderBy(e => e.PrefabHash).ThenBy(e => e.Z).ThenBy(e => e.X).ThenBy(e => e.Creator).ToList();
+            List<Entry> sorted = Parts.OrderBy(e => e.PrefabHash).ThenBy(e => e.Z).ThenBy(e => e.X).ThenBy(e => e.Creator).ThenBy(e => e.Look).ToList();
             Parts.Clear();
             Parts.AddRange(sorted);
         }
@@ -88,6 +90,7 @@ namespace Shipbuilder.modules.Blueprints {
                 pkg.Write(e.X);
                 pkg.Write(e.Z);
                 pkg.Write(e.Creator);
+                pkg.Write(e.Look);
             }
             Bytes = pkg.GetArray();
             Hash = XxHash64.Hash(Bytes);
@@ -119,6 +122,7 @@ namespace Shipbuilder.modules.Blueprints {
                     e.X = version >= 2 ? pkg.ReadSingle() : 0f;
                     e.Z = pkg.ReadSingle();
                     e.Creator = pkg.ReadShort();
+                    e.Look = version >= 5 ? pkg.ReadInt() : 0;
                     bp.Parts.Add(e);
                 }
                 return bp;
@@ -138,7 +142,7 @@ namespace Shipbuilder.modules.Blueprints {
                     continue;
                 }
                 TierShape shape = Shapes.FirstOrDefault(s => s.Level == def.TierLevel) ?? def.Shape;
-                PartRecord record = new PartRecord { Def = def, Shape = shape, X = e.X, Z = e.Z };
+                PartRecord record = new PartRecord { Def = def, Shape = shape, X = e.X, Z = e.Z, Look = e.Look };
                 if (e.Creator >= 0 && e.Creator < Creators.Count) {
                     record.Creator = Creators[e.Creator].id;
                     record.CreatorIndex = Creators[e.Creator].index;

@@ -21,7 +21,7 @@ namespace Shipbuilder.modules.Geometry {
             ["BlackMetal"] = "blackmetal", ["Eitr"] = "eitr", ["FlametalNew"] = "flametal", ["Flametal"] = "flametal", ["Gold"] = "bloodgold",
         };
         private static readonly Dictionary<string, float> Gloss = new Dictionary<string, float> {
-            ["bronze"] = 0.6f, ["iron"] = 0.45f, ["silver"] = 0.8f, ["blackmetal"] = 0.4f, ["eitr"] = 0.7f, ["flametal"] = 0.5f, ["bloodgold"] = 0.8f,
+            ["bronze"] = 0.6f, ["iron"] = 0.45f, ["silver"] = 0.8f, ["blackmetal"] = 0.4f, ["eitr"] = 0.6f, ["flametal"] = 0.8f, ["bloodgold"] = 0.85f,
         };
         private static readonly Dictionary<string, Texture2D> loaded = new Dictionary<string, Texture2D>();
 
@@ -59,6 +59,13 @@ namespace Shipbuilder.modules.Geometry {
             return item != null && WoodByItem.TryGetValue(item, out string set) ? set : WoodByLevel[Mathf.Clamp(level, 0, WoodByLevel.Length - 1)];
         }
 
+        // Leather scraps make a patched hide sail like the raft's; every other sail cloth is woven, as the Karve's
+        // and the Longship's are, whatever they were made from.
+        internal static string SailCloth(int level) {
+            string item = level >= 0 && level < TierRegistry.All.Count ? TierRegistry.Get(level).SailCloth : null;
+            return item == "LeatherScraps" || (item == null && level <= 0) ? "hide" : "cloth";
+        }
+
         internal static string Metal(int level) {
             string item = level >= 0 && level < TierRegistry.All.Count ? TierRegistry.Get(level).Reinforcement : null;
             return item != null && MetalByItem.TryGetValue(item, out string set) ? set : MetalByLevel[Mathf.Clamp(level, 0, MetalByLevel.Length - 1)];
@@ -71,16 +78,19 @@ namespace Shipbuilder.modules.Geometry {
             switch (kind) {
                 // Plank coordinates come from PartBuilder.StripUv, already in texture units.
                 case MatKind.Wood: name = $"sb_planks_{Wood(level)}"; tiling = 1f; break;
+                case MatKind.Ceramic: name = "sb_planks_ceramic"; tiling = 1f; break;
                 // Beam coordinates are half a unit to the metre; a timber tile is a metre.
                 case MatKind.Dark:
                 case MatKind.Trim:
                 case MatKind.Timber: name = $"sb_timber_{Wood(level)}"; tiling = 2f; break;
                 // Fittings are measured in metres; a metal tile is a quarter of a metre, a rope tile an eighth.
-                case MatKind.Metal:
-                case MatKind.Glow: name = $"sb_metal_{Metal(level)}"; tiling = 4f; break;
+                case MatKind.Metal: name = $"sb_metal_{Metal(level)}"; tiling = 4f; break;
                 case MatKind.Rope: name = "sb_rope"; tiling = 8f; break;
                 // SlipwayGeometry maps stone faces in texture units already.
                 case MatKind.Stone: name = "sb_stone"; tiling = 1f; break;
+                // Sails are laid out in metres, a tile to the metre.
+                case MatKind.Sail:
+                case MatKind.SailPattern: name = $"sb_sail_{SailCloth(level)}"; tiling = 1f; break;
                 default: return false;
             }
             if (loaded.TryGetValue(name, out Texture2D main) == false) {
@@ -98,13 +108,11 @@ namespace Shipbuilder.modules.Geometry {
                     material.SetFloat("_BumpScale", 1f);
                 }
             }
-            if (kind == MatKind.Metal || kind == MatKind.Glow) {
-                if (material.HasProperty("_Glossiness") && Gloss.TryGetValue(Metal(level), out float gloss)) {
-                    material.SetFloat("_Glossiness", gloss);
-                }
-                if (kind == MatKind.Glow && loaded.TryGetValue(name + "_e", out Texture2D glow) && material.HasProperty("_EmissionMap")) {
-                    material.SetTexture("_EmissionMap", glow);
-                }
+            if (kind == MatKind.Ceramic && material.HasProperty("_Glossiness")) {
+                material.SetFloat("_Glossiness", 0.55f);
+            }
+            if (kind == MatKind.Metal && material.HasProperty("_Glossiness") && Gloss.TryGetValue(Metal(level), out float gloss)) {
+                material.SetFloat("_Glossiness", gloss);
             }
             return true;
         }

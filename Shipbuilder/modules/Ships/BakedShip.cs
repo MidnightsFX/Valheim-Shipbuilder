@@ -27,21 +27,17 @@ namespace Shipbuilder.modules.Ships {
         private bool bowSplashed;
         private bool hullSplashed;
         private GameObject roughDeck;
+        // The meshes of this ship alone; the rest belong to its shape.
         private readonly List<Mesh> meshes = new List<Mesh>();
-        private readonly List<Rig> sails = new List<Rig>();
+        private ShipShape shape;
+        internal readonly List<LiveSail> Sails = new List<LiveSail>();
         private readonly List<Brace> braces = new List<Brace>();
         private float sailPosition;
-
-        private sealed class Rig {
-            public Transform Pivot;
-            public Transform Cloth;
-            public float Turn;
-        }
 
         // A unit rope from a point on a yard, in its pivot's frame, to the side, in the ship's.
         private sealed class Brace {
             public Transform Rope;
-            public Rig Rig;
+            public LiveSail Sail;
             public Vector3 Yard;
             public Vector3 Side;
         }
@@ -138,6 +134,7 @@ namespace Shipbuilder.modules.Ships {
             foreach (Mesh mesh in meshes) {
                 Destroy(mesh);
             }
+            shape?.Release();
         }
 
         // Sizes the Karve's float box, boarding trigger, helm and wake to this ship, and lays a rough deck so
@@ -244,50 +241,69 @@ namespace Shipbuilder.modules.Ships {
 
         private void Build(ShipModel model) {
             int vehicle = LayerMask.NameToLayer("vehicle");
-            Dictionary<(MatKind, Color32, int), MeshData> combined = new Dictionary<(MatKind, Color32, int), MeshData>();
-            List<BoxShape> boxes = new List<BoxShape>();
-            List<BoxShape> barrels = new List<BoxShape>();
-            foreach (PartRecord part in model.Parts) {
-                PartGeometry g = PartBuilder.Build(model, part);
-                if (part.Def.Role == PartRole.Sail) {
-                    AddSail(model, part, g);
-                    continue;
-                }
-                foreach (KeyValuePair<MatKind, MeshData> pair in g.Meshes.Where(m => m.Value.Empty == false)) {
-                    (MatKind, Color32, int) key = (pair.Key, g.Tint(pair.Key), g.Level);
-                    if (combined.TryGetValue(key, out MeshData into) == false) {
-                        into = new MeshData();
-                        combined[key] = into;
-                    }
-                    into.Append(pair.Value, Vector3.zero);
-                }
-                if (part.Def.Role == PartRole.Bow || part.Def.Role == PartRole.Stern || part.Def.Role == PartRole.Mast || part.Def.Role == PartRole.Helm) {
-                    boxes.AddRange(g.Boxes.Where(b => b.BuildOnly == false));
-                } else if (part.Def.Role == PartRole.Barrel) {
-                    barrels.AddRange(g.Boxes);
-                }
+            shape = ShipShape.Take(BlueprintHash, model);
+            foreach ((PartRecord part, PartGeometry geometry) in shape.Sails) {
+                AddSail(model, part, geometry);
             }
-            boxes.AddRange(HullBoxes(model));
 
             GameObject visual = new GameObject("sb_visual") { layer = vehicle };
             visual.transform.SetParent(transform, false);
-            foreach (KeyValuePair<(MatKind kind, Color32 color, int level), MeshData> pair in combined) {
-                Show(visual.transform, pair.Value, pair.Key.kind, pair.Key.color, pair.Key.level, $"sb_ship_{pair.Key.kind}");
+            Transform lanterns = new GameObject("sb_lanterns") { layer = vehicle }.transform;
+            lanterns.SetParent(transform, false);
+            foreach (ShipShape.Part part in shape.Parts) {
+                GameObject shown = Show(part.Kind == MatKind.Flame ? lanterns : visual.transform, part.Mesh, part.Kind, part.Color, part.Level, $"sb_ship_{part.Kind}");
+                if (part.Light) {
+                    shown.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            foreach (LightPoint light in shape.Lights) {
+                LightSources.AddLight(light.Wisp ? visual.transform : lanterns, light.Wisp, light.At);
+                if (light.Wisp) {
+                    LightSources.AddDemister(visual.transform, light.At);
+                }
+            }
+            lanterns.gameObject.AddComponent<NightLight>();
+            foreach ((Mesh mesh, Material[] materials) in shape.Shields) {
+                GameObject rows = new GameObject("sb_shields") { layer = vehicle };
+                rows.transform.SetParent(visual.transform, false);
+                rows.AddComponent<MeshFilter>().sharedMesh = mesh;
+                rows.AddComponent<MeshRenderer>().sharedMaterials = materials;
+            }
+            foreach ((List<ShieldSpot> spots, int look, int level) in shape.LooseShields) {
+                Transform row = new GameObject("sb_shields") { layer = vehicle }.transform;
+                row.SetParent(visual.transform, false);
+                ShieldLooks.Show(row, spots, look, level, Vector3.zero, vehicle);
             }
 
             AddWaterMask(model);
 
             GameObject colliders = new GameObject("sb_colliders") { layer = vehicle };
             colliders.transform.SetParent(transform, false);
-            PartPrefabs.SetColliders(colliders.transform, boxes, Vector3.zero, false, vehicle);
+            PartPrefabs.SetColliders(colliders.transform, shape.Boxes, Vector3.zero, false, vehicle);
             Container hold = transform.Find(ShipPrefab.HoldPath)?.GetComponent<Container>();
-            foreach (BoxShape box in barrels) {
-                GameObject barrel = new GameObject("sb_barrel") { layer = vehicle };
-                barrel.transform.SetParent(colliders.transform, false);
-                barrel.transform.localPosition = box.Center;
-                barrel.transform.localRotation = box.Rotation;
-                barrel.AddComponent<BoxCollider>().size = box.Size;
-                barrel.AddComponent<HoldProxy>().Hold = hold;
+            foreach (BoxShape box in shape.Stores) {
+                GameObject store = new GameObject("sb_store") { layer = vehicle };
+                store.transform.SetParent(colliders.transform, false);
+                store.transform.localPosition = box.Center;
+                store.transform.localRotation = box.Rotation;
+                store.AddComponent<BoxCollider>().size = box.Size;
+                store.AddComponent<HoldProxy>().Hold = hold;
+            }
+            foreach (ClimbSpot climb in shape.Climbs) {
+                GameObject ladder = new GameObject("sb_ladder") { layer = vehicle };
+                ladder.transform.SetParent(colliders.transform, false);
+                (Vector3 center, Vector3 size, Quaternion rotation) = Ladders.Bounds(climb.Path);
+                ladder.transform.localPosition = center;
+                ladder.transform.localRotation = rotation;
+                ladder.AddComponent<BoxCollider>().size = size;
+                ladder.AddComponent<ShipLadder>().Climb = climb;
+            }
+            ShipGuns guns = GetComponent<ShipGuns>();
+            foreach (TurretSpot turret in shape.Turrets) {
+                guns.AddTurret(visual.transform, turret, colliders.transform);
+            }
+            if (shape.Catapult is CatapultSpot sling) {
+                guns.AddCatapult(visual.transform, sling, colliders.transform);
             }
             AddHoldFast(model);
             PartRecord helm = model.Of(PartRole.Helm).FirstOrDefault();
@@ -304,14 +320,18 @@ namespace Shipbuilder.modules.Ships {
             }
             SizeOnboard(Mathf.Max(top + 0.5f, seat + 2.2f));
             Destroy(roughDeck);
-            Logger.LogDebug($"Built a launched ship from {model.Parts.Count} pieces: {combined.Count} meshes, {boxes.Count + barrels.Count} colliders.");
+            Logger.LogDebug($"Built a launched ship from {model.Parts.Count} pieces: {shape.Parts.Count} meshes, {shape.Boxes.Count + shape.Stores.Count} colliders.");
         }
 
-        private GameObject Show(Transform parent, MeshData data, MatKind kind, Color tint, int level, string name, Vector3 offset = default) {
-            GameObject go = new GameObject(name) { layer = parent.gameObject.layer };
-            go.transform.SetParent(parent, false);
+        private Mesh Own(MeshData data, string name, Vector3 offset = default) {
             Mesh mesh = data.ToMesh(name, offset);
             meshes.Add(mesh);
+            return mesh;
+        }
+
+        private static GameObject Show(Transform parent, Mesh mesh, MatKind kind, Color tint, int level, string name) {
+            GameObject go = new GameObject(name) { layer = parent.gameObject.layer };
+            go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = ShipMaterials.Get(kind, tint, level);
             return go;
@@ -323,45 +343,42 @@ namespace Shipbuilder.modules.Ships {
             }
             GameObject go = new GameObject(MaskName) { layer = ShipPrefab.WaterMaskLayer };
             go.transform.SetParent(transform, false);
-            Mesh mesh = PartBuilder.WaterMask(model).ToMesh(MaskName, Vector3.zero);
-            meshes.Add(mesh);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshFilter>().sharedMesh = Own(PartBuilder.WaterMask(model), MaskName);
             MeshRenderer renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = ShipPrefab.WaterMask;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
         }
 
-        // A sail turns about its mast as the Karve's mast object does, as far as the masts beside it leave room
-        // for, and furls up to its yard. Its braces are stretched from the yard's ends to the side every frame.
+        // A sail turns with its yard, whose braces are stretched from its ends to the side every frame.
         private void AddSail(ShipModel model, PartRecord part, PartGeometry g) {
             Transform pivot = new GameObject("sb_sail") { layer = gameObject.layer }.transform;
             pivot.SetParent(transform, false);
             pivot.localPosition = new Vector3(0f, 0f, part.Z);
             Vector3 toPivot = new Vector3(0f, 0f, -part.Z);
-            foreach (KeyValuePair<MatKind, MeshData> pair in g.Meshes.Where(m => m.Key != MatKind.Sail && m.Key != MatKind.Rope && m.Value.Empty == false)) {
-                Show(pivot, pair.Value, pair.Key, g.Tint(pair.Key), g.Level, $"sb_yard_{pair.Key}", toPivot);
-            }
             PartRecord mast = model.MastAt(part.Z);
-            Rig rig = new Rig { Pivot = pivot, Turn = mast != null ? Masts.Turn(model, mast) : 90f };
-            sails.Add(rig);
-            if (g.Meshes.TryGetValue(MatKind.Sail, out MeshData cloth) && cloth.Empty == false) {
-                float top = cloth.Vertices.Max(v => v.y);
-                rig.Cloth = new GameObject("sb_cloth") { layer = gameObject.layer }.transform;
-                rig.Cloth.SetParent(pivot, false);
-                rig.Cloth.localPosition = new Vector3(0f, top, 0f);
-                Show(rig.Cloth, cloth, MatKind.Sail, g.Sail, g.Level, "sb_sailcloth", toPivot - new Vector3(0f, top, 0f));
+            LiveSail sail = new LiveSail(pivot, mast != null ? Masts.Turn(model, mast) : 90f, g.Cloth);
+            Sails.Add(sail);
+            foreach (KeyValuePair<MatKind, MeshData> pair in g.Meshes.Where(m => m.Key != MatKind.Rope && m.Value.Empty == false)) {
+                string name = $"sb_sail_{pair.Key}";
+                Mesh mesh = Own(pair.Value, name, toPivot);
+                GameObject shown = Show(pivot, mesh, pair.Key, g.Tint(pair.Key), g.Level, name);
+                int cloth = System.Array.IndexOf(SailCloth.Kinds, pair.Key);
+                if (cloth >= 0) {
+                    sail.Add(cloth, mesh, shown.GetComponent<Renderer>());
+                }
             }
+            sail.Show();
             foreach ((Vector3 yard, Vector3 side, float radius) brace in g.Braces) {
                 MeshData unit = new MeshData();
                 unit.Rod(Vector3.zero, Vector3.forward, brace.radius, 5);
-                GameObject rope = Show(transform, unit, MatKind.Rope, g.Tint(MatKind.Rope), g.Level, "sb_brace");
-                braces.Add(new Brace { Rope = rope.transform, Rig = rig, Yard = brace.yard + toPivot, Side = brace.side });
+                GameObject rope = Show(transform, Own(unit, "sb_brace"), MatKind.Rope, g.Tint(MatKind.Rope), g.Level, "sb_brace");
+                braces.Add(new Brace { Rope = rope.transform, Sail = sail, Yard = brace.yard + toPivot, Side = brace.side });
             }
         }
 
         private void LateUpdate() {
-            if (sails.Count == 0) {
+            if (Sails.Count == 0) {
                 return;
             }
             float target;
@@ -373,66 +390,19 @@ namespace Shipbuilder.modules.Ships {
             sailPosition = Mathf.MoveTowards(sailPosition, target, Time.deltaTime * 0.8f);
             // The Karve turns its mast object about the ship's own up, so in the ship's frame it is a turn about y.
             float turn = Mathf.DeltaAngle(0f, (Quaternion.Inverse(transform.rotation) * ship.m_mastObject.transform.rotation).eulerAngles.y);
-            foreach (Rig rig in sails) {
-                rig.Pivot.localRotation = Quaternion.Euler(0f, Mathf.Clamp(turn, -rig.Turn, rig.Turn), 0f);
-                if (rig.Cloth != null) {
-                    rig.Cloth.localScale = new Vector3(1f, Mathf.Lerp(0.04f, 1f, sailPosition), 1f);
-                    rig.Cloth.gameObject.SetActive(sailPosition > 0.01f);
-                }
+            Vector3 wind = EnvMan.instance.GetWindDir();
+            float strength = EnvMan.instance.GetWindIntensity();
+            float drive = ship.GetWindAngleFactor();
+            foreach (LiveSail sail in Sails) {
+                sail.Update(turn, sailPosition, drive, wind, strength, Time.deltaTime);
             }
             foreach (Brace brace in braces) {
-                Vector3 from = brace.Rig.Pivot.localPosition + brace.Rig.Pivot.localRotation * brace.Yard;
+                Vector3 from = brace.Sail.Pivot.localPosition + brace.Sail.Pivot.localRotation * brace.Yard;
                 Vector3 along = brace.Side - from;
                 brace.Rope.localPosition = from;
                 brace.Rope.localRotation = Quaternion.LookRotation(along);
                 brace.Rope.localScale = new Vector3(1f, 1f, along.magnitude);
             }
         }
-
-        // Colliders for the hull between the bow and stern, in a few long slices rather than one set per
-        // piece, so even a ship of small pieces stays cheap to simulate.
-        private static IEnumerable<BoxShape> HullBoxes(ShipModel model) {
-            float keel = model.Keels.Max(k => k.Shape.KeelSize);
-            float length = model.KeelMax - model.KeelMin;
-            yield return new BoxShape { Center = new Vector3(0f, -keel * 0.5f, model.Mid), Size = new Vector3(keel, keel, length), Rotation = Quaternion.identity };
-
-            int slices = Mathf.Clamp(Mathf.CeilToInt(length / 1.5f), 1, 12);
-            float step = length / slices;
-            int[] splits = { 0, 3, 6, HullMath.SectionPoints - 1 };
-            Vector2[] ring = new Vector2[model.OutlinePoints];
-            for (int s = 0; s < slices; s++) {
-                float z0 = model.KeelMin + s * step;
-                float z1 = z0 + step;
-                float zc = (z0 + z1) * 0.5f;
-                model.Outline(zc, ring);
-                PartGeometry g = new PartGeometry();
-                foreach (float sx in new[] { 1f, -1f }) {
-                    if (Covers(model, PartRole.Hull, zc)) {
-                        for (int c = 1; c < splits.Length; c++) {
-                            g.SectionBox(new Vector2(ring[splits[c - 1]].x * sx, ring[splits[c - 1]].y), new Vector2(ring[splits[c]].x * sx, ring[splits[c]].y), z0, z1, 0.12f);
-                        }
-                    }
-                    if (Covers(model, PartRole.Strake, zc)) {
-                        Vector2 tip = ring[HullMath.SectionPoints - 1];
-                        Vector2 top = ring[HullMath.SectionPoints];
-                        g.SectionBox(new Vector2(tip.x * sx, tip.y), new Vector2(top.x * sx, top.y), z0, z1, 0.12f);
-                    }
-                }
-                if (Covers(model, PartRole.Deck, zc)) {
-                    PartBuilder.FloorBoxes(g, model, z0, z1, false);
-                }
-                if (Covers(model, PartRole.Rail, zc)) {
-                    Vector2 top = ring[ring.Length - 1];
-                    foreach (float sx in new[] { 1f, -1f }) {
-                        g.Box(new Vector3(sx * top.x, top.y + 0.25f, zc), new Vector3(0.12f, 0.5f, step), Quaternion.identity);
-                    }
-                }
-                foreach (BoxShape box in g.Boxes) {
-                    yield return box;
-                }
-            }
-        }
-
-        private static bool Covers(ShipModel model, PartRole role, float z) => model.Of(role).Any(p => z >= p.ZMin - 0.01f && z <= p.ZMax + 0.01f);
     }
 }

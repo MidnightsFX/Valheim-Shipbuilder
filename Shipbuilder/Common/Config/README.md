@@ -164,7 +164,7 @@ patterns cover essentially every real case:
 | Pattern | Use when | Shape |
 | --- | --- | --- |
 | AND-gate | A feature has a master switch and per-group detail | `if (!ValConfig.EnableThing.Value) return false;` then the YAML flag |
-| Sentinel override | An admin needs to retune one number live | `ConfigValidation.Prefer(bepInEx, yaml, sentinel: 0f)` |
+| Sentinel override | An admin needs to retune one number live | `bepInEx == 0f ? yaml : bepInEx` |
 | Infrastructure | The value configures the framework, not the feature | `ConfigPollIntervalSeconds` — no YAML equivalent exists |
 
 Deliberately no declarative binding layer: these are three different things rather than three cases of

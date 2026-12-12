@@ -25,6 +25,10 @@ namespace Shipbuilder {
         public static ConfigEntry<int> MaxHoldSlots;
         public static ConfigEntry<float> WreckRefundShare;
         public static ConfigEntry<float> LengthPerMast;
+        public static ConfigEntry<float> LengthPerTurret;
+        public static ConfigEntry<float> TurretRange;
+        public static ConfigEntry<bool> TurretsNeedAmmo;
+        public static ConfigEntry<float> LengthPerLadder;
         public static ConfigEntry<float> ConfigApplyDelay;
         public static ConfigEntry<float> ConfigPollIntervalSeconds;
 
@@ -120,9 +124,13 @@ namespace Shipbuilder {
 
             // Ship limits that are the same for every tier. Per-tier sizes, materials and stats are in ShipTiers.yaml.
             MaxPartsPerShip = BindServerConfig("Ships", "Max Parts Per Ship", 300, "Most pieces one ship may be built from. Every piece becomes part of the launched ship's model and collision, so very large counts cost frame rate for everyone near it.", false, 20, 1000);
-            MaxHoldSlots = BindServerConfig("Ships", "Max Hold Slots", 48, "Most inventory slots a launched ship's hold may have, however many barrels it carries. The hold travels with the ship's network data, so a very large hold costs bandwidth while the ship moves.", false, 8, 128);
+            MaxHoldSlots = BindServerConfig("Ships", "Max Hold Slots", 120, "Most inventory slots a launched ship's hold may have. How many barrels and crates a ship may carry is set per tier in ShipTiers.yaml. The hold travels with the ship's network data, so a very large hold costs bandwidth while the ship moves.", false, 8, 240);
             WreckRefundShare = BindServerConfig("Ships", "Wreck Refund Share", 0.5f, "Share of a ship's building materials that float free in crates when it is destroyed. Cargo is always kept. Taking a ship apart with the hammer always refunds everything.", false, 0f, 1f);
             LengthPerMast = BindServerConfig("Ships", "Length Per Mast", 12f, "Metres of a ship's length each mast needs. A ship takes one mast for every this many metres, up to three, and its masts stand at least half this far apart.", false, 4f, 40f);
+            LengthPerTurret = BindServerConfig("Ships", "Length Per Turret", 9f, "Metres of a ship's length each turret needs. A ship takes one turret for every this many metres, up to four; a shorter ship takes none.", false, 4f, 40f);
+            TurretRange = BindServerConfig("Ships", "Turret Range", 40f, "How far, in metres, a ship's turrets look for enemies and shoot.", false, 10f, 100f);
+            TurretsNeedAmmo = BindServerConfig("Ships", "Turrets Need Ammo", true, "Whether turrets fire ammunition from the ship's hold. Off, each turret fires its own tier's ballista missile without taking any.");
+            LengthPerLadder = BindServerConfig("Ships", "Length Per Ladder", 14f, "Every ship takes a ladder on each side, and one more on each side for every this many metres of its length, up to three a side.", false, 4f, 40f);
         }
 
         // Every overload below marks the entry IsAdminOnly, which is what makes Jotunn's

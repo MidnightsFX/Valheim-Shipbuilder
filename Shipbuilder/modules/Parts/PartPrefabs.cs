@@ -15,6 +15,7 @@ namespace Shipbuilder.modules.Parts {
     internal static class PartPrefabs {
         internal const string MeshPrefix = "mesh_";
         internal const string ColliderRoot = "colliders";
+        internal const string ShieldRoot = "shields";
         internal const string HullCategory = "Ship hull";
         internal const string FittingsCategory = "Ship fittings";
 
@@ -113,17 +114,17 @@ namespace Shipbuilder.modules.Parts {
             piece.m_canRotate = false;
             AddWear(go, ShipStats.PieceHealth(def));
             go.AddComponent<ShipPart>();
-            if (def.Role == PartRole.Barrel) {
-                Container barrel = go.AddComponent<Container>();
-                barrel.m_name = def.NameToken;
-                barrel.m_width = def.BarrelWidth;
-                barrel.m_height = def.BarrelHeight;
-                barrel.m_checkGuardStone = true;
+            if (def.OnDeck) {
+                Container store = go.AddComponent<Container>();
+                store.m_name = def.NameToken;
+                store.m_width = def.StorageWidth;
+                store.m_height = def.StorageHeight;
+                store.m_checkGuardStone = true;
                 Container chest = PrefabManager.Instance.GetPrefab("piece_chest_wood")?.GetComponent<Container>();
                 if (chest != null) {
-                    barrel.m_bkg = chest.m_bkg;
-                    barrel.m_openEffects = chest.m_openEffects;
-                    barrel.m_closeEffects = chest.m_closeEffects;
+                    store.m_bkg = chest.m_bkg;
+                    store.m_openEffects = chest.m_openEffects;
+                    store.m_closeEffects = chest.m_closeEffects;
                 }
             }
 
@@ -137,6 +138,30 @@ namespace Shipbuilder.modules.Parts {
                 filter.sharedMesh = geometry.Meshes.TryGetValue(kind, out MeshData data) ? data.ToMesh($"{def.PrefabName}_{kind}") : new Mesh();
                 child.AddComponent<MeshRenderer>().sharedMaterial = ShipMaterials.Get(kind, geometry);
             }
+            if (def.IsLight) {
+                bool wisp = def.Role == PartRole.MistLight;
+                Vector3 at = geometry.Lights.Count > 0 ? geometry.Lights[0].At : Vector3.up;
+                LightSources.AddLight(go.transform, wisp, at);
+                if (wisp) {
+                    LightSources.AddDemister(go.transform, at);
+                } else {
+                    go.AddComponent<NightLight>();
+                }
+                // The light burns inside the piece's own frame, which would otherwise shade everything from it.
+                foreach (MeshRenderer renderer in go.GetComponentsInChildren<MeshRenderer>(true)) {
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            if (def.Role == PartRole.Shields) {
+                Transform shields = new GameObject(ShieldRoot) { layer = go.layer }.transform;
+                shields.SetParent(go.transform, false);
+                ShieldLooks.Show(shields, geometry.Shields, 0, def.TierLevel, Vector3.zero, go.layer);
+            }
+            if (geometry.Turret is TurretSpot turret) {
+                SiegeLooks.ShowBallista(go.transform, turret, go.layer);
+            } else if (geometry.Catapult is CatapultSpot catapult) {
+                SiegeLooks.ShowCatapult(go.transform, catapult, go.layer);
+            }
             Transform colliders = new GameObject(ColliderRoot).transform;
             colliders.SetParent(go.transform, false);
             SetColliders(colliders, geometry.Boxes, Vector3.zero, true, go.layer);
@@ -147,23 +172,31 @@ namespace Shipbuilder.modules.Parts {
             switch (role) {
                 case PartRole.Keel: return new[] { MatKind.Dark, MatKind.Metal };
                 case PartRole.Hull:
-                case PartRole.Strake: return new[] { MatKind.Wood, MatKind.Dark, MatKind.Trim, MatKind.Metal };
+                case PartRole.Strake: return new[] { MatKind.Wood, MatKind.Ceramic, MatKind.Dark, MatKind.Trim, MatKind.Metal };
                 case PartRole.Barrel:
                 case PartRole.Deck:
                 case PartRole.Helm: return new[] { MatKind.Wood, MatKind.Dark };
-                case PartRole.Bow: return new[] { MatKind.Wood, MatKind.Dark, MatKind.Trim, MatKind.Timber, MatKind.Metal, MatKind.Glow, MatKind.Rope, MatKind.ProwCarving };
-                case PartRole.Stern: return new[] { MatKind.Wood, MatKind.Dark, MatKind.Trim, MatKind.Timber, MatKind.Metal, MatKind.Glow, MatKind.Rope, MatKind.SternCarving };
-                case PartRole.Mast: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Glow, MatKind.Rope };
-                case PartRole.Rail: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Glow };
-                case PartRole.Sail: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Glow, MatKind.Rope, MatKind.Sail };
+                case PartRole.Crate: return new[] { MatKind.Wood, MatKind.Dark, MatKind.Metal, MatKind.Rope };
+                case PartRole.Lantern: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Rope, MatKind.Flame };
+                case PartRole.MistLight: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Rope, MatKind.Wisp };
+                case PartRole.Shields: return new[] { MatKind.Dark };
+                case PartRole.Ladder:
+                case PartRole.Turret:
+                case PartRole.Catapult: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Rope };
+                case PartRole.Bow: return new[] { MatKind.Wood, MatKind.Ceramic, MatKind.Dark, MatKind.Trim, MatKind.Timber, MatKind.Metal, MatKind.Rope, MatKind.ProwCarving };
+                case PartRole.Stern: return new[] { MatKind.Wood, MatKind.Ceramic, MatKind.Dark, MatKind.Trim, MatKind.Timber, MatKind.Metal, MatKind.Rope, MatKind.SternCarving };
+                case PartRole.Mast: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Rope };
+                case PartRole.Rail: return new[] { MatKind.Dark, MatKind.Metal };
+                case PartRole.Sail: return new[] { MatKind.Dark, MatKind.Metal, MatKind.Rope, MatKind.Sail, MatKind.SailPattern };
                 default: return new[] { MatKind.Dark };
             }
         }
 
         // A small ship around the piece, so its prefab, icon and first placement preview have a sensible shape.
-        // A barrel is also a chest on land, so it stands alone.
+        // A barrel or crate is also a chest on land, so it stands alone, and so do lights and shields on their own
+        // post or rail.
         private static (ShipModel, PartRecord) Reference(PartDef def) {
-            if (def.OnDeck) {
+            if (def.OnDeck || def.Hung) {
                 PartRecord alone = new PartRecord { Def = def, Shape = def.Shape };
                 return (new ShipModel(new[] { alone }), alone);
             }
@@ -243,13 +276,36 @@ namespace Shipbuilder.modules.Parts {
                 case PartRole.Sail: Add(tier.SailCloth, 4f + 0.06f * Masts.FullSailArea(s)); Add(tier.Wood, 2f); break;
                 case PartRole.Helm: Add(tier.Wood, 6f); Add(tier.Reinforcement, 2f); break;
                 case PartRole.Barrel:
-                    int slots = def.BarrelWidth * def.BarrelHeight;
-                    Add(tier.Wood, 4f + slots / 4f);
-                    Add(tier.Reinforcement, 1f + slots / 16f);
+                    Add(tier.Wood, 4f + def.StorageWidth * def.StorageHeight / 4f);
+                    Add(tier.Reinforcement, 1f + def.StorageWidth * def.StorageHeight / 16f);
                     break;
+                case PartRole.Crate:
+                    Add(tier.Wood, 6f + def.StorageWidth * def.StorageHeight / 4f);
+                    Add(tier.Reinforcement, 1f + def.StorageWidth * def.StorageHeight / 12f);
+                    break;
+                case PartRole.Lantern: Add(tier.Wood, 1f); Add(tier.Reinforcement, 1f); Add("Resin", 2f); break;
+                case PartRole.MistLight: Add(tier.Wood, 1f); Add(tier.Reinforcement, 2f); Add("Wisp", 3f); break;
+                case PartRole.Shields: Add(tier.Wood, 6f); Add(tier.Reinforcement, 4f); Add(tier.SailCloth, 2f); break;
+                case PartRole.Ladder: Add(tier.Wood, 4f); Add(tier.Reinforcement, 2f); break;
+                case PartRole.Turret: Add(tier.Wood, 8f); Add(tier.Reinforcement, 6f); Add(tier.SailCloth, 2f); break;
+                case PartRole.Catapult: Add(tier.Wood, 20f); Add(tier.Reinforcement, 10f); Add("CharredCogwheel", 1f); break;
+            }
+            // The Meadows' reinforcement is resin, which its lantern also burns.
+            return recipe.GroupBy(r => r.Item1).Select(r => (r.Key, r.Sum(e => e.Item2))).ToList();
+        }
+
+        internal static List<(string item, int amount)> Recipe(PartDef def, int look) {
+            List<(string item, int amount)> recipe = Recipe(def);
+            if (CeramicHull.On(def, look)) {
+                recipe.Add((CeramicHull.Item, CeramicHull.Plates(def)));
             }
             return recipe;
         }
+
+        internal static Piece.Requirement[] Requirements(IEnumerable<(string item, int amount)> recipe) => recipe
+            .Select(r => new Piece.Requirement { m_resItem = ObjectDB.instance.GetItemPrefab(r.item)?.GetComponent<ItemDrop>(), m_amount = r.amount, m_recover = true })
+            .Where(r => r.m_resItem != null)
+            .ToArray();
 
         private static void UpdateRecipes() {
             if (ObjectDB.instance == null || ZNetScene.instance == null) {
@@ -262,14 +318,11 @@ namespace Shipbuilder.modules.Parts {
                     continue;
                 }
                 prefab.GetComponent<WearNTear>().m_health = ShipStats.PieceHealth(def);
-                if (prefab.TryGetComponent(out Container barrel)) {
-                    barrel.m_width = def.BarrelWidth;
-                    barrel.m_height = def.BarrelHeight;
+                if (prefab.TryGetComponent(out Container store)) {
+                    store.m_width = def.StorageWidth;
+                    store.m_height = def.StorageHeight;
                 }
-                piece.m_resources = Recipe(def)
-                    .Select(r => new Piece.Requirement { m_resItem = ObjectDB.instance.GetItemPrefab(r.item)?.GetComponent<ItemDrop>(), m_amount = r.amount, m_recover = true })
-                    .Where(r => r.m_resItem != null)
-                    .ToArray();
+                piece.m_resources = Requirements(Recipe(def));
             }
         }
 

@@ -16,7 +16,7 @@ namespace Shipbuilder.modules.Ships {
                 return false;
             }
             // The inventory window closes once its container is a few metres from the player, and a long ship has
-            // barrels far from where the hold would otherwise sit.
+            // barrels and crates far from where the hold would otherwise sit.
             Hold.transform.position = transform.position;
             return Hold.Interact(user, hold, alt);
         }

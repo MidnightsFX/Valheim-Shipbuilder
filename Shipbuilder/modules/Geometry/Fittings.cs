@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Shipbuilder.modules.Geometry {
 
     // The bands, caps, shoes and studs a piece's reinforcement puts on its keel, stems, mast and rails, by the
-    // piece's own tier: rope lashings for resin, then more and heavier metal, lit from within for eitr and
-    // flametal. A tier's mast also has its own head, crosstrees from the Plains on, and more shrouds.
+    // piece's own tier: rope lashings for resin, then more and heavier metal. A tier's mast also has its own head,
+    // crosstrees from the Plains on, and more shrouds.
     internal static class Fittings {
         internal enum Head : byte { None, Truck, Vane, Orb, Spike }
 
@@ -31,8 +31,8 @@ namespace Shipbuilder.modules.Geometry {
             new Style { KeelShoe = true, StemCap = true, StemBands = 1, MastBands = 2, MastHead = Head.Truck, Shrouds = 2, RailStuds = 0.035f },
             new Style { KeelShoe = true, StemCap = true, StemBands = 2, MastBands = 2, MastHead = Head.Vane, Shrouds = 3, RailStuds = 0.05f },
             new Style { KeelShoe = true, KeelStraps = true, StemBands = 4, MastBands = 3, MastHead = Head.Truck, Crosstrees = true, Shrouds = 3, RailStrip = true },
-            new Style { Bands = MatKind.Glow, KeelShoe = true, StemInlay = true, MastBands = 2, MastHead = Head.Orb, Crosstrees = true, Shrouds = 3, RailStrip = true },
-            new Style { Bands = MatKind.Glow, KeelShoe = true, StemBands = 3, MastBands = 2, MastHead = Head.Spike, Crosstrees = true, Shrouds = 3, RailStrip = true },
+            new Style { KeelShoe = true, StemInlay = true, MastBands = 2, MastHead = Head.Orb, Crosstrees = true, Shrouds = 3, RailStrip = true },
+            new Style { KeelShoe = true, StemBands = 3, MastBands = 2, MastHead = Head.Spike, Crosstrees = true, Shrouds = 3, RailStrip = true },
             new Style { KeelShoe = true, StemCap = true, StemBands = 2, MastBands = 3, MastHead = Head.Vane, Crosstrees = true, Shrouds = 4, RailStrip = true },
         };
 
@@ -98,6 +98,9 @@ namespace Shipbuilder.modules.Geometry {
         }
 
         internal static bool Crosstrees(TierShape shape, bool main) => main && Of(shape).Crosstrees;
+
+        // Lashed with rope rather than fitted with metal.
+        internal static bool Roped(TierShape shape) => Of(shape).Bands == MatKind.Rope;
 
         internal static int Shrouds(TierShape shape, bool main) => Mathf.Max(1, Of(shape).Shrouds - (main ? 0 : 1));
 
@@ -204,6 +207,47 @@ namespace Shipbuilder.modules.Geometry {
                         float face = halfWidth + 0.006f;
                         g.Mesh(style.Bands).Beam(new Vector3(sx * (a.x + face), a.y, zs[j]), new Vector3(sx * (b.x + face), b.y, zs[j + 1]), Vector3.up, 0.012f, 0.035f, Uv);
                     }
+                }
+            }
+        }
+
+        // A crate `half` across and `height` to its lid (`top` with it), whose corner posts of `post` stand at
+        // `corner` from its middle: rope lashed over the lid on a ship without metal; otherwise metal caps on the
+        // posts and as many bands round the sides as the tier's stem has, up to two.
+        internal static void Crate(PartGeometry g, TierShape shape, Vector3 bottom, float half, float height, float top, float corner, float post) {
+            Style style = Of(shape);
+            int bands = Mathf.Min(2, style.StemBands + (style.StemInlay ? 1 : 0));
+            if (style.Bands == MatKind.Rope) {
+                MeshData rope = g.Mesh(MatKind.Rope);
+                const float thick = 0.04f;
+                float side = half + 0.035f;
+                float over = bottom.y + top + thick * 0.5f;
+                for (int i = 0; i < bands; i++) {
+                    float z = bottom.z + half * ((i + 0.5f) / bands * 2f - 1f);
+                    foreach (float sx in new[] { 1f, -1f }) {
+                        rope.Beam(new Vector3(bottom.x + sx * side, bottom.y + 0.03f, z), new Vector3(bottom.x + sx * side, over + thick * 0.5f, z), Vector3.forward, thick, thick, Uv);
+                    }
+                    rope.Beam(new Vector3(bottom.x - side - thick * 0.5f, over, z), new Vector3(bottom.x + side + thick * 0.5f, over, z), Vector3.up, thick, thick, Uv);
+                }
+                return;
+            }
+            MeshData metal = g.Mesh(MatKind.Metal);
+            const float cap = 0.12f;
+            foreach (float sx in new[] { 1f, -1f }) {
+                foreach (float sz in new[] { 1f, -1f }) {
+                    foreach (float y in new[] { 0f, top - cap }) {
+                        Vector3 at = bottom + new Vector3(sx * corner, y, sz * corner);
+                        metal.Beam(at, at + Vector3.up * cap, Vector3.forward, post + 0.024f, post + 0.024f, Uv);
+                    }
+                }
+            }
+            MeshData band = g.Mesh(style.Bands);
+            float reach = half + 0.03f;
+            for (int i = 0; i < bands; i++) {
+                Vector3 mid = bottom + Vector3.up * (height * (i + 1f) / (bands + 1f));
+                foreach (Vector3 outward in Stowage.Faces) {
+                    Vector3 along = Vector3.Cross(Vector3.up, outward);
+                    band.Beam(mid + outward * reach - along * (reach + 0.01f), mid + outward * reach + along * (reach + 0.01f), Vector3.up, 0.02f, 0.06f, Uv);
                 }
             }
         }

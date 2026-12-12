@@ -30,8 +30,6 @@ namespace Shipbuilder.modules.Geometry {
         internal const float Taper = 0.62f;
         // How far the yard reaches past the sail on each side.
         internal const float YardOverhang = 0.25f;
-        // How far the middle of a sail bellies forward, as a share of its width.
-        internal const float Belly = 0.12f;
         // The foot of a sail clears the floor by a player's height.
         private const float Headroom = 1.9f;
         private const int RopeSides = 5;
@@ -112,7 +110,7 @@ namespace Shipbuilder.modules.Geometry {
             foreach (PartRecord other in model.Of(PartRole.Mast).Where(o => o != mast)) {
                 float width = Mathf.Max(own.SailWidth, HasSail(model, other) ? Size(model, other).SailWidth : 0f);
                 float gap = Mathf.Max(0.01f, Mathf.Abs(other.Z - mast.Z));
-                turn = Mathf.Min(turn, Mathf.Acos(Mathf.Clamp01((Belly * width + 0.6f) / gap)) * Mathf.Rad2Deg);
+                turn = Mathf.Min(turn, Mathf.Acos(Mathf.Clamp01((SailCloth.Reach(width) + 0.6f) / gap)) * Mathf.Rad2Deg);
             }
             return turn;
         }
@@ -145,15 +143,13 @@ namespace Shipbuilder.modules.Geometry {
             if (crosstrees) {
                 Fittings.Crosstrees(g, new Vector3(0f, crossY, p.Z), reach, m.Top * 1.3f);
             }
-            int shrouds = Fittings.Shrouds(p.Shape, main);
-            float spacing = 0.35f + 0.035f * m.Height;
             foreach (float side in Sides) {
                 Vector3 from = crosstrees ? new Vector3(side * reach, crossY, p.Z) : new Vector3(side * m.Top, m.Floor + m.Height * 0.95f, p.Z - m.Top * 0.5f);
                 if (crosstrees) {
                     rope.Rod(new Vector3(side * m.Top, m.Floor + m.Height * 0.99f, p.Z), from, thick, RopeSides);
                 }
-                for (int i = 0; i < shrouds; i++) {
-                    Vector3 to = OnSide(model, p.Z - 0.3f - i * spacing, side);
+                foreach (float z in ShroudFeet(model, p)) {
+                    Vector3 to = OnSide(model, z, side);
                     rope.Rod(from, to, thick, RopeSides);
                     Fittings.ShroudFoot(g, p.Shape, to, side);
                 }
@@ -190,32 +186,15 @@ namespace Shipbuilder.modules.Geometry {
             }
             Fittings.YardCaps(g, p.Shape, middle - Vector3.right * (width * 0.5f + YardOverhang), middle + Vector3.right * (width * 0.5f + YardOverhang), yard * 0.6f);
 
-            MeshData cloth = g.Mesh(MatKind.Sail);
-            const int nu = 7, nv = 6;
-            foreach (float side in Sides) {
-                int[,] v = new int[nu + 1, nv + 1];
-                for (int i = 0; i <= nu; i++) {
-                    for (int j = 0; j <= nv; j++) {
-                        float u = i / (float)nu;
-                        float w = j / (float)nv;
-                        float belly = Belly * width * Mathf.Sin(Mathf.PI * u) * Mathf.Sin(Mathf.PI * (0.15f + 0.85f * w));
-                        Vector3 point = new Vector3(Mathf.Lerp(-width * 0.5f, width * 0.5f, u), top - yard * 0.5f - w * height, front + 0.06f + belly + side * 0.004f);
-                        v[i, j] = cloth.Add(point, new Vector2(u, 1f - w));
-                    }
-                }
-                for (int i = 0; i < nu; i++) {
-                    for (int j = 0; j < nv; j++) {
-                        cloth.Quad(v[i, j], v[i + 1, j], v[i + 1, j + 1], v[i, j + 1], new Vector3(0, 0, side));
-                    }
-                }
-            }
+            g.Look = p.Look;
+            (g.Sail, g.Pattern) = SailLooks.Colours(p.Look, g.Sail);
+            g.Cloth = new SailCloth(p.Look, width, height, top - yard * 0.5f, front + 0.06f - p.Z);
+            g.Cloth.Write(g, Vector3.forward * p.Z);
 
             if (model.HasKeel == false) {
                 return;
             }
-            // Led aft along the side, short of the next mast's own braces.
-            float aft = model.Of(PartRole.Mast).Where(o => o.Z < p.Z - 0.05f).Select(o => p.Z - o.Z).DefaultIfEmpty(p.Z - model.KeelMin).Min();
-            float z = p.Z - Mathf.Min(width * 0.5f, aft * 0.7f);
+            float z = BraceFoot(model, p);
             foreach (float side in Sides) {
                 Vector3 end = new Vector3(side * (width * 0.5f + YardOverhang * 0.5f), top, front);
                 Vector3 to = OnSide(model, z, side);
@@ -224,9 +203,35 @@ namespace Shipbuilder.modules.Geometry {
             }
         }
 
+        // Where along the sides a mast's shrouds come down.
+        internal static IEnumerable<float> ShroudFeet(ShipModel model, PartRecord mast) {
+            MastSize m = Size(model, mast);
+            int shrouds = Fittings.Shrouds(mast.Shape, m.Role == MastRole.Main);
+            float spacing = 0.35f + 0.035f * m.Height;
+            for (int i = 0; i < shrouds; i++) {
+                yield return AlongSide(model, mast.Z - 0.3f - i * spacing);
+            }
+        }
+
+        // Where along the sides every shroud and brace comes down, which lights and shields keep clear of.
+        internal static List<float> SideFeet(ShipModel model) {
+            List<float> feet = model.Of(PartRole.Mast).SelectMany(p => ShroudFeet(model, p)).ToList();
+            feet.AddRange(model.Of(PartRole.Sail).Select(p => BraceFoot(model, p)));
+            return feet;
+        }
+
+        // Where along the sides a sail's braces come down: led aft, short of the next mast's own braces.
+        internal static float BraceFoot(ShipModel model, PartRecord sail) {
+            float width = Size(model, model.MastAt(sail.Z) ?? sail).SailWidth;
+            float aft = model.Of(PartRole.Mast).Where(o => o.Z < sail.Z - 0.05f).Select(o => sail.Z - o.Z).DefaultIfEmpty(sail.Z - model.KeelMin).Min();
+            return AlongSide(model, sail.Z - Mathf.Min(width * 0.5f, aft * 0.7f));
+        }
+
+        private static float AlongSide(ShipModel model, float z) => Mathf.Clamp(z, model.KeelMin + 0.2f, model.KeelMax - 0.2f);
+
         // Just outside the top of the side at z, kept within the keel.
         private static Vector3 OnSide(ShipModel model, float z, float side) {
-            z = Mathf.Clamp(z, model.KeelMin + 0.2f, model.KeelMax - 0.2f);
+            z = AlongSide(model, z);
             Vector2[] outline = model.Outline(z);
             Vector2 top = outline[outline.Length - 1];
             return new Vector3(side * (top.x + 0.08f), top.y - 0.05f, z);

@@ -100,6 +100,8 @@ namespace Shipbuilder.modules.Slipways {
             dirty = true;
         }
 
+        internal void MarkChanged() => dirty = true;
+
         internal bool Contains(Vector3 world, float margin = 0f) {
             Vector3 local = transform.InverseTransformPoint(world);
             return Mathf.Abs(local.x) <= Width * 0.5f + margin && local.y >= -margin && local.y <= Height + margin
@@ -133,12 +135,13 @@ namespace Shipbuilder.modules.Slipways {
             return new PartRecord {
                 Def = part.Def,
                 Shape = part.Def.Shape,
-                X = part.Def.OnDeck ? LocalX(part.transform.position) : 0f,
+                X = part.Def.FreeX ? LocalX(part.transform.position) : 0f,
                 Z = LocalZ(part.transform.position),
                 Owner = part,
                 HealthFraction = part.HealthFraction,
                 Creator = part.Creator,
                 CreatorIndex = part.CreatorIndex,
+                Look = part.Look,
             };
         }
 
@@ -152,7 +155,10 @@ namespace Shipbuilder.modules.Slipways {
 
         public float GetHoverOffset() => 0f;
 
-        public string GetHoverText() {
+        public string GetHoverText() => HoverText(true);
+
+        // A piece that uses the keys itself, as a shield row does, shows the stats without the slipway's keys.
+        internal string HoverText(bool keys) {
             ShipModel model = Current;
             StringBuilder text = new StringBuilder(nameToken);
             if (model.Parts.Count == 0) {
@@ -168,19 +174,25 @@ namespace Shipbuilder.modules.Slipways {
                     text.Append($"\n$sb_stat_masts {s.MastCount} / {s.MastsAllowed}   $sb_stat_sail {s.SailArea:0.#} m²");
                 }
                 if (s.HoldRows > 0) {
-                    text.Append($"\n$sb_stat_hold {s.HoldSlots} $sb_stat_slots");
+                    text.Append($"\n$sb_stat_hold {s.HoldSlots} $sb_stat_slots   $sb_stat_barrels {s.Barrels} / {s.MaxBarrels}   $sb_stat_crates {s.Crates} / {s.MaxCrates}");
+                }
+                if (s.TurretsAllowed > 0) {
+                    text.Append($"\n$sb_stat_turrets {s.TurretCount} / {s.TurretsAllowed}");
                 }
                 if (s.AshlandsReady) {
                     text.Append("\n$sb_stat_ashlands");
                 }
+                text.Append(CeramicHull.HoverText(model));
                 foreach (string problem in s.Problems.Take(3)) {
                     text.Append($"\n<color=#E8A33C>{problem}</color>");
                 }
-                if (s.CanLaunch) {
+                if (s.CanLaunch && keys) {
                     text.Append("\n[<color=yellow><b>$sb_key_hold $KEY_Use</b></color>] $sb_launch");
                 }
             }
-            text.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] $sb_haulout");
+            if (keys) {
+                text.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] $sb_haulout");
+            }
             return Localization.instance.Localize(text.ToString());
         }
 
@@ -211,6 +223,6 @@ namespace Shipbuilder.modules.Slipways {
             return false;
         }
 
-        public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
+        public bool UseItem(Humanoid user, ItemDrop.ItemData item) => CeramicHull.IsPlate(item) && CeramicHull.Plate(this, user);
     }
 }

@@ -30,6 +30,10 @@ namespace Shipbuilder.modules.Tiers {
         public bool AshlandsReady { get; set; }
         public int BarrelWidth { get; set; }
         public int BarrelHeight { get; set; }
+        public int CrateWidth { get; set; }
+        public int CrateHeight { get; set; }
+        public int? MaxBarrels { get; set; }
+        public int? MaxCrates { get; set; }
         public string WoodColor { get; set; }
         public string MetalColor { get; set; }
         public string SailColor { get; set; }

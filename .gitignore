@@ -373,3 +373,7 @@ Environment.props
 
 # not the generated dll for thunderstore
 */Package/plugins/*
+
+# design notes, shots and test tooling stay local
+docs/plans/
+tools/

@@ -3,7 +3,16 @@
 - Build ships piece by piece on a slipway from any tier's pieces, then launch and sail them with friends.
 - A wooden slipway, and a great stone slipway for the biggest ships, which launched ships slide down into the water.
 - Haul a ship back onto its slipway to change it.
-- Cargo barrels for every tier share one hold on a launched ship and keep their cargo when it is hauled out.
+- Cargo barrels and roomier cargo crates for every tier share one hold on a launched ship and keep their cargo when it is hauled out; how many a ship carries depends on its keel's tier.
+- Lanterns that light at night and mist lights that clear the mist hang from the masts, the bow, beside the helm and along the sides.
+- Rows of shields sized to their ship hang evenly along its sides in the game's own shield styles and colours, and make it a little sturdier.
+- Each tier's metal fittings look like the game's own metal, with dvergr iron and bronze in the Mistlands, flametal in the Ashlands and bloodgold in the Deep North.
+- Sails can be given a pattern and a pair of banner colours on the slipway, and their cloth stays crisp on the biggest ships.
+- Sails billow and ripple with the wind, flap when the ship heads into it, and roll up onto their yards.
+- Ladders run down along a ship's sides so players in the water can climb back aboard, more of them on longer ships.
+- Turrets on longer ships shoot monsters near the ship with ammunition from its hold, more of them the longer the ship.
+- The longest ships can carry a hand-worked catapult in place of their foremast.
+- Any ship can be plated with ceramic plates in the Drakkar's scales on the slipway, making it stronger and heavier and safe in Ashlands water.
 - Taking a ship apart gives back everything it was built from, and a sunk ship leaves some of its materials and all its cargo in floating crates.
 - Ships built from Ashlands or Deep North pieces are safe in Ashlands water.
 - Bigger ships have a deck that rises into the bow and stern, walkways along the sides, a raised helm, and a bow carving to hold on to.

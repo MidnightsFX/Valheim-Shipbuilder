@@ -7,7 +7,8 @@ namespace Shipbuilder.modules.Geometry {
 
     // One piece of a ship. Z is where the piece sits along the keel line: the middle of a keel, hull, deck or
     // rail segment, the joint a rib stands on, the keel end a bow or stern closes, or a mast, sail or helm.
-    // X is how far across the deck a barrel stands; every other piece is on the centre line.
+    // X is how far across the deck a barrel or crate stands, or out to the side a light hangs; every other piece
+    // is on the centre line.
     internal sealed class PartRecord {
         public PartDef Def;
         public TierShape Shape;
@@ -16,6 +17,8 @@ namespace Shipbuilder.modules.Geometry {
         public long Creator;
         public int CreatorIndex = -1;
         public float HealthFraction = 1f;
+        // How the player has chosen the piece to look, as a shield row's style and colour; 0 for its own look.
+        public int Look;
         public object Owner;
 
         public float Length => Def.IsSpan ? Shape.SegmentLength : 0f;

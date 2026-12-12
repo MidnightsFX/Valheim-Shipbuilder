@@ -1,13 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using Shipbuilder.modules.Parts;
 using UnityEngine.Rendering;
 
 namespace Shipbuilder.modules.Geometry {
 
-    // Glow is the metal lit from within; Trim is the pale gunwale cap; Timber is the bow's and stern's stem, in
-    // the ship's own wood colour like the carvings it carries; Stone is the Great Slipway's bed.
-    internal enum MatKind : byte { Wood, Dark, Sail, Metal, Glow, Rope, ProwCarving, SternCarving, Trim, Timber, Stone }
+    // Trim is the pale gunwale cap; Timber is the bow's and stern's stem, in
+    // the ship's own wood colour like the carvings it carries; Stone is the Great Slipway's bed; Flame and Wisp
+    // are what burns in a lantern and glows in a mist light; SailPattern is the second colour of a sail's look.
+    internal enum MatKind : byte { Wood, Dark, Sail, Metal, Rope, ProwCarving, SternCarving, Trim, Timber, Stone, Flame, Wisp, SailPattern, Ceramic }
 
     // A box collider in the model frame. BuildOnly boxes exist on the slipway, to aim at and stand on, but not
     // in a launched ship, whose hull already covers them.
@@ -130,10 +132,11 @@ namespace Shipbuilder.modules.Geometry {
             }
         }
 
-        // An eight-sided timber through `path`, `sizes` across its flats, which face across (x) and along each
-        // point's `facing`, with both ends closed. Its faces share their edges, so it shades round; u runs along it,
-        // so the grain follows it.
-        public void Timber(IList<Vector3> path, IList<Vector3> facing, IList<float> sizes, float uvScale = 0.5f) {
+        // An eight-sided timber through `path`, `sizes` across its flats, which face `across` (x unless given) and
+        // along each point's `facing`, with both ends closed. Its faces share their edges, so it shades round; u runs
+        // along it, so the grain follows it.
+        public void Timber(IList<Vector3> path, IList<Vector3> facing, IList<float> sizes, float uvScale = 0.5f, Vector3? across = null) {
+            Vector3 x = across ?? Vector3.right;
             const int sides = 8;
             int[] previous = null;
             float along = 0f;
@@ -148,7 +151,7 @@ namespace Shipbuilder.modules.Geometry {
                 int[] ring = new int[sides + 1];
                 for (int s = 0; s <= sides; s++) {
                     float a = (s - 0.5f) * Mathf.PI * 2f / sides - Mathf.PI * 0.5f;
-                    ring[s] = Add(path[i] + (Vector3.right * Mathf.Cos(a) + n * Mathf.Sin(a)) * radius, new Vector2(along * uvScale, s * side * uvScale));
+                    ring[s] = Add(path[i] + (x * Mathf.Cos(a) + n * Mathf.Sin(a)) * radius, new Vector2(along * uvScale, s * side * uvScale));
                 }
                 if (previous != null) {
                     for (int s = 0; s < sides; s++) {
@@ -166,7 +169,7 @@ namespace Shipbuilder.modules.Geometry {
                 Vector3 n = facing[end].normalized;
                 for (int s = 0; s < sides; s++) {
                     float a = (s + 0.5f) * Mathf.PI * 2f / sides;
-                    Add(path[end] + (Vector3.right * Mathf.Cos(a) + n * Mathf.Sin(a)) * radius, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius * uvScale);
+                    Add(path[end] + (x * Mathf.Cos(a) + n * Mathf.Sin(a)) * radius, new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius * uvScale);
                 }
                 for (int s = 0; s < sides; s++) {
                     Tri(c, first + s, first + (s + 1) % sides, outward);
@@ -216,8 +219,12 @@ namespace Shipbuilder.modules.Geometry {
 
         public void Append(MeshData other, Vector3 offset) {
             int start = Vertices.Count;
-            foreach (Vector3 v in other.Vertices) {
-                Vertices.Add(v + offset);
+            if (offset == Vector3.zero) {
+                Vertices.AddRange(other.Vertices);
+            } else {
+                foreach (Vector3 v in other.Vertices) {
+                    Vertices.Add(v + offset);
+                }
             }
             Uvs.AddRange(other.Uvs);
             if (other.Normals.Count == other.Vertices.Count && Normals.Count == start) {
@@ -257,21 +264,36 @@ namespace Shipbuilder.modules.Geometry {
         public readonly List<BoxShape> Boxes = new List<BoxShape>();
         // Ropes from a sail's yard down to the side, which a launched ship stretches as the yard turns.
         public readonly List<(Vector3 yard, Vector3 side, float radius)> Braces = new List<(Vector3, Vector3, float)>();
+        // What gives a sail's cloth its shape.
+        public SailCloth Cloth;
+        public readonly List<LightPoint> Lights = new List<LightPoint>();
+        public readonly List<ShieldSpot> Shields = new List<ShieldSpot>();
+        public ClimbSpot? Climb;
+        public TurretSpot? Turret;
+        public CatapultSpot? Catapult;
+        // The look chosen for the piece's shields or sail.
+        public int Look;
         public Color Wood;
         public Color Sail;
+        public Color Pattern;
         public Color Metal;
         // The tier whose textures the piece takes; -1 takes the Meadows wood.
         public int Level = -1;
 
         private static readonly Color RopeColor = new Color(0.55f, 0.44f, 0.29f);
+        internal static readonly Color FlameColor = new Color(1f, 0.72f, 0.42f);
+        internal static readonly Color WispColor = new Color(0.62f, 0.86f, 1f);
 
         public Color Tint(MatKind kind) {
             switch (kind) {
                 case MatKind.Sail: return Sail;
-                case MatKind.Metal:
-                case MatKind.Glow: return Metal;
+                case MatKind.SailPattern: return Pattern;
+                case MatKind.Metal: return Metal;
                 case MatKind.Rope: return RopeColor;
-                case MatKind.Stone: return Color.white;
+                case MatKind.Flame: return FlameColor;
+                case MatKind.Wisp: return WispColor;
+                case MatKind.Stone:
+                case MatKind.Ceramic: return Color.white;
                 default: return Wood;
             }
         }

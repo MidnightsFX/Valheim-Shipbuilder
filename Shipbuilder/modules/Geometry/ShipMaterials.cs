@@ -26,22 +26,14 @@ namespace Shipbuilder.modules.Geometry {
         internal static void Init() {
             Material planks = PrefabManager.Instance.GetPrefab("wood_beam")?.transform.Find("new")?.GetComponent<MeshRenderer>()?.sharedMaterial;
             if (planks != null) {
-                wood = new Material(planks) { name = "sb_wood" };
-                SetFloat(wood, "_MoveableObject", 1f, "_MOVEABLEOBJECT_ON");
-                SetFloat(wood, "_ValueNoise", 0f, "_VALUENOISE_ON");
-                SetFloat(wood, "_ValueNoiseVertex", 0f, "_VALUENOISEVERTEX_ON");
-                SetFloat(wood, "_RippleDistance", 0f, null);
+                wood = Moving(planks, "sb_wood");
             }
             sail = PrefabManager.Instance.GetPrefab("Karve")?.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                 .Select(r => r.sharedMaterial).FirstOrDefault(m => m != null && m.name.StartsWith("sail"));
             Material grate = PrefabManager.Instance.GetPrefab("piece_cookingstation_iron")?.GetComponentsInChildren<MeshRenderer>(true)
                 .SelectMany(r => r.sharedMaterials).FirstOrDefault(m => m != null && m.name.StartsWith("IronGrill"));
             if (grate != null) {
-                metal = new Material(grate) { name = "sb_metal" };
-                SetFloat(metal, "_MoveableObject", 1f, "_MOVEABLEOBJECT_ON");
-                SetFloat(metal, "_ValueNoise", 0f, "_VALUENOISE_ON");
-                SetFloat(metal, "_ValueNoiseVertex", 0f, "_VALUENOISEVERTEX_ON");
-                SetFloat(metal, "_RippleDistance", 0f, null);
+                metal = Moving(grate, "sb_metal");
             }
             Material wall = PrefabManager.Instance.GetPrefab("stone_wall_2x1")?.transform.Find("new")?.GetComponentInChildren<MeshRenderer>(true)?.sharedMaterial;
             ShipTextures.Init();
@@ -59,6 +51,28 @@ namespace Shipbuilder.modules.Geometry {
                 stone ??= new Material(fallback) { color = Color.gray };
             }
             Carvings.Init(wood);
+        }
+
+        private static readonly Dictionary<Material, Material> moving = new Dictionary<Material, Material>();
+
+        // A copy of a piece's material that is fit for a ship: a static piece's wobbles with the world as the ship
+        // moves through it.
+        internal static Material Moving(Material source, string name = null) {
+            if (source == null) {
+                return null;
+            }
+            if (name == null && moving.TryGetValue(source, out Material copy)) {
+                return copy;
+            }
+            copy = new Material(source) { name = name ?? $"{source.name}_sb" };
+            SetFloat(copy, "_MoveableObject", 1f, "_MOVEABLEOBJECT_ON");
+            SetFloat(copy, "_ValueNoise", 0f, "_VALUENOISE_ON");
+            SetFloat(copy, "_ValueNoiseVertex", 0f, "_VALUENOISEVERTEX_ON");
+            SetFloat(copy, "_RippleDistance", 0f, null);
+            if (name == null) {
+                moving[source] = copy;
+            }
+            return copy;
         }
 
         private static void SetFloat(Material material, string property, float value, string keyword) {
@@ -97,7 +111,8 @@ namespace Shipbuilder.modules.Geometry {
                 cache[(kind, key, level)] = stone;
                 return stone;
             }
-            Material source = kind == MatKind.Sail ? sail : kind == MatKind.Metal || kind == MatKind.Glow ? metal : wood;
+            bool lit = kind == MatKind.Flame || kind == MatKind.Wisp;
+            Material source = kind == MatKind.Sail || kind == MatKind.SailPattern ? sail : kind == MatKind.Metal || lit ? metal : wood;
             material = new Material(source) { name = $"sb_{kind}_{level}_{key.r:x2}{key.g:x2}{key.b:x2}" };
             bool textured = ShipTextures.Apply(material, kind, level);
             if (material.HasProperty("_Color")) {
@@ -106,10 +121,18 @@ namespace Shipbuilder.modules.Geometry {
                 color.a = source.HasProperty("_Color") ? source.color.a : 1f;
                 material.color = color;
             }
-            if (kind == MatKind.Glow && material.HasProperty("_EmissionColor")) {
+            if (lit) {
+                // A flame or a wisp is all light, with none of the metal's grain.
+                material.SetTexture("_MainTex", Texture2D.whiteTexture);
+                if (material.HasProperty("_BumpMap")) {
+                    material.SetTexture("_BumpMap", null);
+                    material.DisableKeyword("_NORMALMAP");
+                }
+                material.color = (Color)key;
+            }
+            if (lit && material.HasProperty("_EmissionColor")) {
                 material.EnableKeyword("_EMISSION");
-                // With a glow map only the veins or cracks light up, so they can be brighter.
-                material.SetColor("_EmissionColor", (Color)key * (textured ? 2.5f : 1.6f));
+                material.SetColor("_EmissionColor", (Color)key * 2.2f);
                 material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             }
             cache[(kind, key, level)] = material;

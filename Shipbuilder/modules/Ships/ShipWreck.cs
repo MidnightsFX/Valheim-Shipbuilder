@@ -18,7 +18,7 @@ namespace Shipbuilder.modules.Ships {
         internal static List<(string item, int amount)> Materials(ShipModel model, float share) {
             Dictionary<string, int> totals = new Dictionary<string, int>();
             foreach (PartRecord part in model.Parts) {
-                foreach ((string item, int amount) in PartPrefabs.Recipe(part.Def)) {
+                foreach ((string item, int amount) in PartPrefabs.Recipe(part.Def, part.Look)) {
                     totals.TryGetValue(item, out int sum);
                     totals[item] = sum + amount;
                 }
@@ -52,10 +52,7 @@ namespace Shipbuilder.modules.Ships {
                 }
                 bool removed = removing == __instance;
                 List<(string item, int amount)> materials = Materials(ship.Model, removed ? 1f : ValConfig.WreckRefundShare.Value);
-                piece.m_resources = materials
-                    .Select(m => new Piece.Requirement { m_resItem = ObjectDB.instance.GetItemPrefab(m.item)?.GetComponent<ItemDrop>(), m_amount = m.amount, m_recover = true })
-                    .Where(r => r.m_resItem != null)
-                    .ToArray();
+                piece.m_resources = PartPrefabs.Requirements(materials);
                 Logger.LogInfo($"{(removed ? "Took apart" : "Wrecked")} a ship of {ship.Model.Parts.Count} pieces: {string.Join(", ", materials.Select(m => $"{m.amount} {m.item}"))}.");
             }
         }
