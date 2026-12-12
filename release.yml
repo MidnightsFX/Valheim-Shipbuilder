@@ -17,8 +17,11 @@ deploy:
   enabled: true
 
 publish:
-  thunderstore:
+  strata-arcnxs:
     enabled: true
+
+  thunderstore:
+    enabled: false
   nexus:
     # Both ids come from the mod page, which has to exist first: this
     # uploads a new file version, it cannot create a page. Fill them in
@@ -29,4 +32,4 @@ publish:
   github:
     enabled: true
   discord:
-    enabled: true
+    enabled: false
