@@ -67,6 +67,7 @@ namespace Shipbuilder.modules.Parts {
                 PieceManager.Instance.AddPiece(new CustomPiece(prefab, false, new PieceConfig {
                     PieceTable = PieceTables.Hammer,
                     Category = def.OnHullTab ? HullCategory : FittingsCategory,
+                    Enabled = def.Buildable,
                     CraftingStation = Slipway.PrefabName,
                     Icon = RenderIcon(prefab),
                     Requirements = Recipe(def).Select(r => new RequirementConfig(r.item, r.amount, 0, true)).ToArray(),

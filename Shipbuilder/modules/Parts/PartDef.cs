@@ -39,7 +39,25 @@ namespace Shipbuilder.modules.Parts {
         public int StorageWidth => Role == PartRole.Crate ? TierRegistry.Get(TierLevel).CrateWidth : TierRegistry.Get(TierLevel).BarrelWidth;
         public int StorageHeight => Role == PartRole.Crate ? TierRegistry.Get(TierLevel).CrateHeight : TierRegistry.Get(TierLevel).BarrelHeight;
 
-        public string NameToken => $"$sb_tier_{TierRegistry.Keys[TierLevel].ToLowerInvariant()} $sb_piece_{Role.ToString().ToLowerInvariant()}{(WidthKey == null ? "" : "_" + WidthKey.ToLowerInvariant())}";
+        // Whether the hammer offers it. A piece that is not is still registered, so that ships built with it before
+        // it was withdrawn keep it.
+        public bool Buildable {
+            get {
+                switch (Role) {
+                    case PartRole.Lantern: return TierLevel >= 1;
+                    case PartRole.MistLight: return TierLevel == MistLightTier;
+                    case PartRole.Turret: return TierLevel >= 4;
+                    // One ladder serves every ship and takes the look of the hull it hangs on.
+                    case PartRole.Ladder: return TierLevel == 0;
+                    default: return true;
+                }
+            }
+        }
+
+        internal const int MistLightTier = 5;
+
+        public string NameToken => Role == PartRole.Ladder ? "$sb_piece_ladder"
+            : $"$sb_tier_{TierRegistry.Keys[TierLevel].ToLowerInvariant()} $sb_piece_{Role.ToString().ToLowerInvariant()}{(WidthKey == null ? "" : "_" + WidthKey.ToLowerInvariant())}";
         public string DescriptionToken => $"$sb_piece_{Role.ToString().ToLowerInvariant()}_desc";
         public bool OnHullTab => Role <= PartRole.Deck;
     }
@@ -84,5 +102,13 @@ namespace Shipbuilder.modules.Parts {
         internal static PartDef Get(int prefabHash) => byHash.TryGetValue(prefabHash, out PartDef def) ? def : null;
 
         internal static PartDef Get(string prefabName) => Get(prefabName.GetStableHashCode());
+
+        // The piece of this role the hammer offers that is nearest the tier at or below it, or the lowest one above
+        // it when there is none.
+        internal static PartDef Buildable(PartRole role, int level) {
+            List<PartDef> offered = all.Where(d => d.Role == role && d.Buildable).ToList();
+            return offered.Where(d => d.TierLevel <= level).OrderByDescending(d => d.TierLevel).FirstOrDefault()
+                ?? offered.OrderBy(d => d.TierLevel).FirstOrDefault();
+        }
     }
 }

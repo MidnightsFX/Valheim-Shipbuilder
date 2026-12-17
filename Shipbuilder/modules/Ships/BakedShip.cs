@@ -255,18 +255,18 @@ namespace Shipbuilder.modules.Ships {
             Transform lanterns = new GameObject("sb_lanterns") { layer = vehicle }.transform;
             lanterns.SetParent(transform, false);
             foreach (ShipShape.Part part in shape.Parts) {
-                GameObject shown = Show(part.Kind == MatKind.Flame ? lanterns : visual.transform, part.Mesh, part.Kind, part.Color, part.Level, $"sb_ship_{part.Kind}");
+                GameObject shown = Show(visual.transform, part.Mesh, part.Kind, part.Color, part.Level, $"sb_ship_{part.Kind}");
                 if (part.Light) {
                     shown.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
             }
             foreach (LightPoint light in shape.Lights) {
-                LightSources.AddLight(light.Wisp ? visual.transform : lanterns, light.Wisp, light.At);
+                LightSources.AddLight(visual.transform, light.Wisp, light.At);
                 if (light.Wisp) {
                     LightSources.AddDemister(visual.transform, light.At);
                 }
             }
-            lanterns.gameObject.AddComponent<NightLight>();
+            AddLamps(lanterns, shape);
             foreach ((Mesh mesh, Material[] materials) in shape.Shields) {
                 GameObject rows = new GameObject("sb_shields") { layer = vehicle };
                 rows.transform.SetParent(visual.transform, false);
@@ -371,6 +371,33 @@ namespace Shipbuilder.modules.Ships {
             ramps.Add(spot, pivots, new[] { -1f, 1f }.Select(s => (ShipHitchRope.Make(parent), spot.At(s * (spot.Width * 0.5f + 0.02f), spot.Leaf - 0.06f, 0.06f), corner + spot.Along * (s * (spot.Width * 0.5f - 0.04f)))).ToArray());
             foreach (GameObject leaf in solid) {
                 leaf.AddComponent<RampControl>().Init(ramps, ramps.Ramps[ramps.Ramps.Count - 1]);
+            }
+        }
+
+        // Each lantern's flame and light, lit as it is set, and a box to switch it by. The box is on a layer the crew
+        // walks through, as the holdfast's is, since lanterns hang where people walk.
+        private void AddLamps(Transform lanterns, ShipShape shape) {
+            if (shape.Lamps.Count == 0) {
+                return;
+            }
+            ShipLamps lamps = GetComponent<ShipLamps>();
+            NightLight lighting = lanterns.gameObject.AddComponent<NightLight>();
+            lighting.Mode = lamps.Mode;
+            int layer = LayerMask.NameToLayer("piece_nonsolid");
+            foreach ((LightPoint light, ShipShape.Part flame, int look, string name) in shape.Lamps) {
+                Transform lamp = new GameObject("sb_lamp") { layer = lanterns.gameObject.layer }.transform;
+                lamp.SetParent(lanterns, false);
+                Show(lamp, flame.Mesh, flame.Kind, flame.Color, flame.Level, "sb_ship_Flame").GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                LightSources.AddLight(lamp, false, light.At);
+                lighting.Add(lamp);
+                GameObject box = new GameObject("sb_lamp_switch") { layer = layer };
+                box.transform.SetParent(lamp, false);
+                box.transform.localPosition = light.At;
+                box.AddComponent<BoxCollider>().size = light.Size;
+                LampSwitch control = box.AddComponent<LampSwitch>();
+                control.Ship = lamps;
+                control.Name = name;
+                control.Index = lamps.Add(look);
             }
         }
 

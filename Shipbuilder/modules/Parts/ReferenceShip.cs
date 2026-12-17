@@ -12,14 +12,14 @@ namespace Shipbuilder.modules.Parts {
     // one of every other fitting, a barrel on each side of the deck aft and a crate forward of the masts with a ramp
     // across from it and a hitching post beside, a lantern on every mast, at the bow and by the helm, with a lantern to
     // port and a mist light to starboard, as many oars as the rest leaves room for up to a full crew, and a row of
-    // shields along each side.
+    // shields along each side. Lights, ladders and turrets are the nearest the hammer offers to the tier, so a ship
+    // below the Plains carries the Plains turret.
     internal static class ReferenceShip {
         internal static List<(PartDef def, float x, float z)> Plan(int level, float slipwayLength) {
             string tier = TierRegistry.Keys[level];
             TierShape s = TierShape.Current(level);
             float l = s.SegmentLength;
-            int n = Mathf.FloorToInt((s.MaxLength - s.BowLength - s.SternLength) / l + 0.001f);
-            n = Mathf.Max(1, Mathf.Min(n, Mathf.FloorToInt(slipwayLength / l + 0.001f)));
+            int n = Mathf.Max(1, Mathf.Min(s.MaxKeels, Mathf.FloorToInt(slipwayLength / l + 0.001f)));
             float min = -n * l * 0.5f;
             float max = -min;
 
@@ -95,11 +95,12 @@ namespace Shipbuilder.modules.Parts {
                 }
             }
 
+            string lantern = PartCatalog.Buildable(PartRole.Lantern, level).PrefabName;
             foreach (float z in masts.Append(max).Append(min + 0.5f)) {
-                Add($"SB_Lantern_{tier}", z);
+                Add(lantern, z);
             }
             // On the sides between the helm and the aftmost mast, wherever the shrouds and braces leave room.
-            foreach ((string piece, float side) in new[] { ($"SB_Lantern_{tier}", -1f), ($"SB_MistLight_{tier}", 1f) }) {
+            foreach ((string piece, float side) in new[] { (lantern, -1f), (PartCatalog.Buildable(PartRole.MistLight, level).PrefabName, 1f) }) {
                 ShipModel rigged = Laid();
                 float z = Mathf.Round((min + 0.5f + mast) * 0.5f / 0.25f) * 0.25f;
                 Vector2[] outline = rigged.Outline(z);
@@ -120,13 +121,13 @@ namespace Shipbuilder.modules.Parts {
                     Vector2 top = PartBuilder.SideTop(rigged, z).top;
                     Vector2? ladder = Ladders.Snap(rigged, new Vector3(side * top.x, top.y, z), out _);
                     if (ladder != null) {
-                        Add($"SB_Ladder_{tier}", ladder.Value.y, ladder.Value.x);
+                        Add(PartCatalog.Buildable(PartRole.Ladder, level).PrefabName, ladder.Value.y, ladder.Value.x);
                     }
                 }
             }
             // As many turrets as the ship's length takes, taking turns between the sides and spread along the keel, or
             // as near as the ramp and the ladders leave room.
-            PartDef turret = PartCatalog.Get($"SB_Turret_{tier}");
+            PartDef turret = PartCatalog.Buildable(PartRole.Turret, level);
             ShipModel armed = Laid();
             int guns = turret == null ? 0 : Turrets.Allowed(armed.BowTip - armed.SternTip);
             for (int i = 0; i < guns; i++) {

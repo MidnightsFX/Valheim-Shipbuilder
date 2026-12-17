@@ -65,6 +65,8 @@ namespace Shipbuilder.modules.Geometry {
         public float BowLength => Mathf.Max(1f, MaxBeam * 0.45f);
         public float SternLength => BowLength * 0.75f;
         public float KeelSize => 0.16f + 0.02f * Level;
+        // The most keel pieces of the tier a ship of its own bow and stern can launch with.
+        public int MaxKeels => Mathf.Max(1, Mathf.FloorToInt((MaxLength - BowLength - SternLength) / SegmentLength + 0.001f));
         // The tallest mast of the tier: as tall as the main mast of its longest ship.
         public float MastHeight => Masts.HeightFor(MaxLength);
 

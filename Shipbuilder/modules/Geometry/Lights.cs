@@ -20,6 +20,8 @@ namespace Shipbuilder.modules.Geometry {
     internal struct LightPoint {
         public Vector3 At;
         public bool Wisp;
+        // The box round it that a player aims at to switch it.
+        public Vector3 Size;
     }
 
     // Lanterns and mist lights hang from a bracket on the aft face of a mast, from an arm out over the bow's
@@ -140,9 +142,10 @@ namespace Shipbuilder.modules.Geometry {
             Vector3 hang = mount == null ? Stand(g, p, s, frame) : Bracket(g, m, mount.Value, s, frame);
             bool wisp = p.Def.Role == PartRole.MistLight;
             Vector3 light = wisp ? Wisp(g, hang, s, rope ? MatKind.Rope : MatKind.Metal, frame) : Lantern(g, hang, s, rope ? MatKind.Rope : MatKind.Metal, frame);
-            g.Lights.Add(new LightPoint { At = light, Wisp = wisp });
+            Vector3 size = new Vector3(0.35f, 0.5f, 0.35f) * s;
+            g.Lights.Add(new LightPoint { At = light, Wisp = wisp, Size = size });
             // Only to aim at and take down on the slipway: a launched ship's lights are not in anyone's way.
-            g.Box(light, new Vector3(0.35f, 0.5f, 0.35f) * s, Quaternion.identity, buildOnly: true);
+            g.Box(light, size, Quaternion.identity, buildOnly: true);
         }
 
         // With nothing to hang from, as on land or in its icon, a light stands on a post of its own.
@@ -201,7 +204,7 @@ namespace Shipbuilder.modules.Geometry {
                     float z = mount.Anchor.y;
                     float side = mount.Side;
                     Vector2 top = Top(m, z);
-                    float rail = m.Of(PartRole.Rail).Any(r => z >= r.ZMin - 0.01f && z <= r.ZMax + 0.01f) ? 0.1f : 0f;
+                    float rail = m.RailAt(z) != null ? 0.1f : 0f;
                     float x = top.x - 0.03f;
                     float height = top.y + rail + 0.85f * s;
                     dark.Beam(new Vector3(side * x, top.y - 0.12f, z), new Vector3(side * x, height, z), Vector3.forward, 0.08f * s, 0.08f * s);

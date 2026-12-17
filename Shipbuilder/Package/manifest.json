@@ -1,7 +1,7 @@
 {
   "name": "Shipbuilder",
   "description": "Build your own ships piece by piece on a slipway, in eight biome tiers, and sail them in multiplayer.",
-  "version_number": "0.2.0",
+  "version_number": "0.3.0",
   "website_url": "",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",

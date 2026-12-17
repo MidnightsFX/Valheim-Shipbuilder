@@ -353,7 +353,11 @@ namespace Shipbuilder.modules.Transactions {
                 ship.GetInt($"{nameof(Container)}.{nameof(Container.m_height)}", 1));
             int cargo = hold.NrOfItems();
             List<(ZDO zdo, Inventory inventory)> stores = new List<(ZDO, Inventory)>();
+            int lamp = 0;
             foreach (PartRecord record in blueprint.ToModel().Parts) {
+                if (record.Def.Role == PartRole.Lantern && ShipLamps.Set(ship, lamp++) is LampMode afloat) {
+                    record.Look = (int)afloat;
+                }
                 Vector3 position = slipway.GetPosition() + rotation * new Vector3(record.X, size.KeelTop, record.Z);
                 ZDO part = ZDOMan.instance.CreateNewZDO(position, record.Def.PrefabHash);
                 part.SetPrefab(record.Def.PrefabHash);

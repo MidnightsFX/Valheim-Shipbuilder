@@ -1,3 +1,11 @@
+**0.3.0**
+- A slipway stops taking keel pieces once the ship would be too long for its tier to launch.
+- Lanterns now come from the Black Forest on, mist lights only from the Mistlands, and turrets from the Plains on.
+- Lanterns can be set to light at night, stay lit or stay dark, on the slipway and at sea.
+- Side rails now run on round the bow and stern.
+- One ladder now serves every ship and takes the look of the hull it hangs on.
+- Oars and ramps whose hull is taken down stay visible on the slipway and can still be removed.
+
 **0.2.0**
 - Rowing benches with long oars make a ship much faster at its slowest speed.
 - A docking ramp folds part of a ship's side down to a dock, so carts, animals and crew can walk aboard.

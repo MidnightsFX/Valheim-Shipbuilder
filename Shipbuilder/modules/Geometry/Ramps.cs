@@ -143,6 +143,7 @@ namespace Shipbuilder.modules.Geometry {
 
         internal static void Build(PartGeometry g, ShipModel m, PartRecord p) {
             if (!(SpotOf(m, p) is RampSpot spot)) {
+                Stowed(g, p);
                 return;
             }
             g.Ramp = spot;
@@ -176,6 +177,23 @@ namespace Shipbuilder.modules.Geometry {
                 Leaf(g.Leaves[k], spot, k);
             }
             g.Box(spot.At(0f, spot.Leaf * 0.5f, 0f), LeafSize(spot, 0.16f), LeafTurn(spot), buildOnly: true);
+        }
+
+        // With no planked, decked side to open, as when the hull beside it is taken down, two leaves lie stacked on the
+        // slipway where it stood, so it can still be seen and taken down.
+        private static void Stowed(PartGeometry g, PartRecord p) {
+            const float leaf = 1.1f;
+            float width = Width(p.Shape);
+            MeshData wood = g.Mesh(MatKind.Wood);
+            MeshData dark = g.Mesh(MatKind.Dark);
+            for (int k = 0; k < 2; k++) {
+                float top = 0.12f * (k + 1);
+                PartBuilder.Boards(wood, p.Z - width * 0.5f, p.Z + width * 0.5f, new PartBuilder.Row(p.X - leaf * 0.5f, p.X + leaf * 0.5f, top));
+                foreach (float s in new[] { -0.4f, 0f, 0.4f }) {
+                    dark.Beam(new Vector3(p.X - leaf * 0.5f, top - 0.09f, p.Z + s * width), new Vector3(p.X + leaf * 0.5f, top - 0.09f, p.Z + s * width), Vector3.up, 0.1f, 0.06f);
+                }
+            }
+            g.Box(new Vector3(p.X, 0.12f, p.Z), new Vector3(leaf, 0.24f, width), Quaternion.identity);
         }
 
         internal static Quaternion LeafTurn(RampSpot spot) => Quaternion.LookRotation(spot.Along, spot.Up);

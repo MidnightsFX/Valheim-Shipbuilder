@@ -188,7 +188,12 @@ namespace Shipbuilder.modules.Geometry {
         internal static float Clearance(float width) => HalfWidth + width * 0.5f + 0.05f;
 
         internal static void Build(PartGeometry g, ShipModel m, PartRecord p) {
-            bool rope = Fittings.Roped(p.Shape);
+            // Whatever piece it was built as, it is made like the hull it hangs on: rope on a Meadows one.
+            TierShape look = m.Of(PartRole.Hull).FirstOrDefault(h => p.Z >= h.ZMin - 0.01f && p.Z <= h.ZMax + 0.01f)?.Shape ?? p.Shape;
+            g.Wood = look.Wood;
+            g.Metal = look.Metal;
+            g.Level = look.Level;
+            bool rope = Fittings.Roped(look);
             ClimbSpot? spot = SpotOf(m, p);
             // With nothing to hang from, as on land or in its icon, it stands upright on its own.
             Vector3[] path = spot?.Path ?? new[] { new Vector3(p.X, 1.8f, p.Z), new Vector3(p.X, 0f, p.Z) };

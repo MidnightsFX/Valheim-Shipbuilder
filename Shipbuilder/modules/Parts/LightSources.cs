@@ -109,39 +109,76 @@ namespace Shipbuilder.modules.Parts {
         }
     }
 
-    // Lights a lantern's flame and light from dusk to dawn, and in weather dark enough to hide the sun.
+    // How a player has set a lantern: lit from dusk to dawn, always, or never. A lantern piece keeps it as its look,
+    // and a launched ship in its own network data (ShipLamps).
+    internal enum LampMode { Night, Always, Off }
+
+    internal static class Lamps {
+        internal static LampMode Of(int look) => (LampMode)Mathf.Clamp(look, 0, 2);
+
+        internal static int Next(int look) => ((int)Of(look) + 1) % 3;
+
+        internal static string HoverText(LampMode mode) {
+            string setting = mode == LampMode.Always ? "$sb_lamp_always" : mode == LampMode.Off ? "$sb_lamp_off" : "$sb_lamp_night";
+            return $"\n{setting}\n[<color=yellow><b>$KEY_Use</b></color>] $sb_lamp_switch";
+        }
+    }
+
+    // Lights lanterns' flames and lights as each is set: from dusk to dawn and in weather dark enough to hide the sun,
+    // always, or never. On a lantern piece it is that one lantern; a launched ship adds each of its own.
     internal sealed class NightLight : MonoBehaviour {
-        private readonly List<LightLod> lods = new List<LightLod>();
-        private readonly List<Light> lights = new List<Light>();
-        private readonly List<Renderer> flames = new List<Renderer>();
-        private bool lit = true;
+        private sealed class Lamp {
+            public LightLod[] Lods;
+            public Light[] Lights;
+            public Renderer[] Flames;
+            public bool? Lit;
+        }
+
+        private readonly List<Lamp> lamps = new List<Lamp>();
+        // How lamp i is set.
+        internal System.Func<int, LampMode> Mode;
         private float next;
 
-        private void Awake() {
-            lods.AddRange(GetComponentsInChildren<LightLod>(true));
-            lights.AddRange(GetComponentsInChildren<Light>(true));
-            flames.AddRange(GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.EndsWith(MatKind.Flame.ToString())));
+        internal void Add(Transform root) {
+            lamps.Add(new Lamp {
+                Lods = root.GetComponentsInChildren<LightLod>(true),
+                Lights = root.GetComponentsInChildren<Light>(true),
+                Flames = root.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.EndsWith(MatKind.Flame.ToString())).ToArray(),
+            });
+        }
+
+        private void Start() {
+            if (lamps.Count == 0) {
+                Add(transform);
+                ShipPart part = GetComponent<ShipPart>();
+                Mode = _ => part != null ? Lamps.Of(part.Look) : LampMode.Night;
+            }
         }
 
         private void Update() {
             if (Time.time < next) {
                 return;
             }
-            next = Time.time + 1f;
-            bool on = EnvMan.instance == null || EnvMan.IsDaylight() == false;
-            if (on == lit) {
-                return;
-            }
-            lit = on;
-            // The light's distance fade turns the light itself on and off, so it is the fade that is switched.
-            foreach (LightLod lod in lods.Where(l => l != null)) {
-                lod.enabled = on;
-            }
-            foreach (Light light in lights.Where(l => l != null && on == false)) {
-                light.enabled = false;
-            }
-            foreach (Renderer flame in flames.Where(f => f != null)) {
-                flame.enabled = on;
+            next = Time.time + 0.25f;
+            bool dark = EnvMan.instance == null || EnvMan.IsDaylight() == false;
+            for (int i = 0; i < lamps.Count; i++) {
+                LampMode mode = Mode?.Invoke(i) ?? LampMode.Night;
+                bool on = mode == LampMode.Always || (mode == LampMode.Night && dark);
+                Lamp lamp = lamps[i];
+                if (lamp.Lit == on) {
+                    continue;
+                }
+                lamp.Lit = on;
+                // The light's distance fade turns the light itself on and off, so it is the fade that is switched.
+                foreach (LightLod lod in lamp.Lods.Where(l => l != null)) {
+                    lod.enabled = on;
+                }
+                foreach (Light light in lamp.Lights.Where(l => l != null && on == false)) {
+                    light.enabled = false;
+                }
+                foreach (Renderer flame in lamp.Flames.Where(f => f != null)) {
+                    flame.enabled = on;
+                }
             }
         }
     }

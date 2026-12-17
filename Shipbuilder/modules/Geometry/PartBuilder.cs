@@ -365,8 +365,6 @@ namespace Shipbuilder.modules.Geometry {
             return ring[last] + down * (trim.WaleHeight * 0.5f + 0.02f) + Outward(ring, last) * (Lap * 0.5f + trim.WaleDepth * 0.5f);
         }
 
-        // The top of the side at z, which way the side faces there and which way it runs down, and how far its
-        // wale stands out from it: where shields hang.
         // The top of the planking at z, which way the side faces there, the way down it, how far the wale stands
         // out from it, and the height of the side's highest edge: the cap, or a rail along it. Past the keel's
         // ends z runs on along the bow or stern.
@@ -381,7 +379,7 @@ namespace Shipbuilder.modules.Geometry {
             }
             int last = TopIndex(ring);
             TrimSize trim = Trim(model);
-            float rail = model.Of(PartRole.Rail).Any(r => z >= r.ZMin - 0.01f && z <= r.ZMax + 0.01f) ? 0.1f : 0f;
+            float rail = model.RailAt(z) != null ? 0.1f : 0f;
             float edge = CapAt(ring, trim).y + trim.CapHeight * 0.5f + rail;
             return (ring[last], Outward(ring, last), (ring[last - 1] - ring[last]).normalized, Lap + trim.WaleDepth, edge);
         }
@@ -663,6 +661,9 @@ namespace Shipbuilder.modules.Geometry {
                 Planking(g.Mesh(Planks(p)), g.Mesh(MatKind.Wood), side, zs, rings, PlankEdges(model, true, model.StrakeAt(z0) > 0.01f), 0, true);
                 GunwaleCap(g, model, side, zs, rings);
             }
+            if (model.RailAt(z0) is PartRecord rail) {
+                EndRail(g, model, rail, bow, zs, rings);
+            }
 
             Ornaments.Add(g, model, p.Shape, bow);
             EndFloor(g, model, bow);
@@ -673,6 +674,62 @@ namespace Shipbuilder.modules.Geometry {
                 Vector2[] ring = rings[(j0 + j1) / 2];
                 foreach (float side in Sides) {
                     HullBoxes(g, side, ring, Mathf.Min(zs[j0], zs[j1]), Mathf.Max(zs[j0], zs[j1]));
+                }
+            }
+        }
+
+        // A rail at the end of the keel runs on round the bow or stern, as the upper strakes do, as far as the stem.
+        private static void EndRail(PartGeometry g, ShipModel model, PartRecord rail, bool bow, List<float> zs, List<Vector2[]> rings) {
+            TrimSize trim = Trim(model);
+            float stop = Ornaments.Of(model, bow).Stem * 0.5f + 0.06f;
+            List<float> along = new List<float>();
+            List<Vector2> tops = new List<Vector2>();
+            List<Vector2> edges = new List<Vector2>();
+            for (int j = 0; j < rings.Count; j++) {
+                Vector2 top = CapAt(rings[j], trim) + Vector2.up * (trim.CapHeight * 0.5f + 0.05f);
+                Vector2 edge = rings[j][rings[j].Length - 1];
+                if (top.x > stop) {
+                    tops.Add(top);
+                    edges.Add(edge);
+                    along.Add(zs[j]);
+                    continue;
+                }
+                if (j > 0) {
+                    float t = (tops[j - 1].x - stop) / Mathf.Max(1e-4f, tops[j - 1].x - top.x);
+                    tops.Add(Vector2.Lerp(tops[j - 1], top, t));
+                    edges.Add(Vector2.Lerp(edges[j - 1], edge, t));
+                    along.Add(Mathf.Lerp(zs[j - 1], zs[j], t));
+                }
+                break;
+            }
+            if (tops.Count < 2) {
+                return;
+            }
+            // Studs and strips sit on the rail's outer face, which they only find while it runs fore and aft.
+            int fitted = 1;
+            while (fitted < tops.Count && Mathf.Abs(tops[fitted].x - tops[fitted - 1].x) < Mathf.Abs(along[fitted] - along[fitted - 1])) {
+                fitted++;
+            }
+            MeshData mesh = g.Mesh(MatKind.Dark);
+            foreach (float side in Sides) {
+                for (int j = 0; j + 1 < tops.Count; j++) {
+                    mesh.Beam(new Vector3(side * tops[j].x, tops[j].y, along[j]), new Vector3(side * tops[j + 1].x, tops[j + 1].y, along[j + 1]), Vector3.up, 0.1f, 0.1f);
+                }
+                Fittings.Rail(g, rail.Shape, side, along.GetRange(0, fitted), tops.GetRange(0, fitted), 0.05f);
+                for (int c = 0; c < 3; c++) {
+                    int j0 = c * (tops.Count - 1) / 3;
+                    int j1 = (c + 1) * (tops.Count - 1) / 3;
+                    if (j1 <= j0) {
+                        continue;
+                    }
+                    Vector3 a = new Vector3(side * edges[j0].x, edges[j0].y, along[j0]);
+                    Vector3 b = new Vector3(side * edges[j1].x, edges[j1].y, along[j1]);
+                    Vector3 flat = new Vector3(b.x - a.x, 0f, b.z - a.z);
+                    float rise = Mathf.Abs(b.y - a.y);
+                    if (flat.sqrMagnitude < 1e-4f) {
+                        continue;
+                    }
+                    g.Box((a + b) * 0.5f + Vector3.up * 0.25f, new Vector3(0.12f, 0.5f + rise, flat.magnitude), Quaternion.LookRotation(flat));
                 }
             }
         }

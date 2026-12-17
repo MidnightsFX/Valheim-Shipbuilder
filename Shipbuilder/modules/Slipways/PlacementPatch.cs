@@ -227,6 +227,9 @@ namespace Shipbuilder.modules.Slipways {
                     if (m.HasKeel == false) {
                         return Mathf.Clamp(Mathf.Round(raw / Grid) * Grid, -half + length * 0.5f, half - length * 0.5f);
                     }
+                    if (KeelFull(m, def, out why)) {
+                        return null;
+                    }
                     candidates.Add(m.KeelMax + length * 0.5f);
                     candidates.Add(m.KeelMin - length * 0.5f);
                     candidates.RemoveAll(c => Mathf.Abs(c) + length * 0.5f > half + 0.01f);
@@ -238,7 +241,15 @@ namespace Shipbuilder.modules.Slipways {
                         why = "$sb_msg_onlyone";
                         return null;
                     }
-                    return def.Role == PartRole.Bow ? m.KeelMax : m.KeelMin;
+                    bool bow = def.Role == PartRole.Bow;
+                    TierShape limit = m.LimitShape;
+                    float ship = m.KeelMax - m.KeelMin + (bow ? def.Shape.BowLength + (m.Stern?.Shape.SternLength ?? limit.SternLength)
+                        : def.Shape.SternLength + (m.Bow?.Shape.BowLength ?? limit.BowLength));
+                    if (ship > limit.MaxLength + 0.01f) {
+                        why = $"$sb_problem_toolong ({ship:0.#} / {limit.MaxLength:0.#} m)";
+                        return null;
+                    }
+                    return bow ? m.KeelMax : m.KeelMin;
                 case PartRole.Rib:
                     candidates.AddRange(Joints(m).Where(j => m.Ribs.Any(r => Mathf.Abs(r.Z - j) < 0.01f) == false));
                     why = "$sb_msg_noroom";
@@ -310,6 +321,23 @@ namespace Shipbuilder.modules.Slipways {
             }
             why = null;
             return candidates.OrderBy(c => Mathf.Abs(c - raw)).First();
+        }
+
+        // A keel grows only as long as a ship can launch with, a bow and stern included: as many of a tier's pieces
+        // as the length its lowest tier allows leaves room for, after the pieces of other tiers. The ends not yet
+        // built are counted at that lowest tier's length.
+        internal static bool KeelFull(ShipModel m, PartDef def, out string why) {
+            why = null;
+            TierShape limit = m.Keels.Select(k => k.Shape).Append(def.Shape).OrderBy(s => s.MaxLength).First();
+            float ends = (m.Bow?.Shape.BowLength ?? limit.BowLength) + (m.Stern?.Shape.SternLength ?? limit.SternLength);
+            float others = m.Keels.Where(k => k.Def.TierLevel != def.TierLevel).Sum(k => k.Length);
+            int own = m.Keels.Count(k => k.Def.TierLevel == def.TierLevel);
+            int most = Mathf.Max(0, Mathf.FloorToInt((limit.MaxLength - ends - others) / def.Shape.SegmentLength + 0.001f));
+            if (own < most) {
+                return false;
+            }
+            why = $"$sb_msg_keelcap ({own} / {most})";
+            return true;
         }
 
         // Where on the deck a barrel, crate or hitching post aimed at (x, z) may stand, or null with the reason it

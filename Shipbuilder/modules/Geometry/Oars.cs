@@ -136,7 +136,12 @@ namespace Shipbuilder.modules.Geometry {
             MeshData wood = g.Mesh(MatKind.Wood);
             MeshData dark = g.Mesh(MatKind.Dark);
             MeshData fitting = g.Mesh(Fittings.Roped(p.Shape) ? MatKind.Rope : MatKind.Metal);
-            foreach (OarSpot spot in Of(m, p)) {
+            List<OarSpot> spots = Of(m, p);
+            if (spots.Count == 0) {
+                Stowed(g, wood, dark, p.Z);
+                return;
+            }
+            foreach (OarSpot spot in spots) {
                 g.Oars.Add(spot);
                 float s = spot.Side;
                 float z = spot.Seat.z;
@@ -163,6 +168,21 @@ namespace Shipbuilder.modules.Geometry {
                 }
                 fitting.Cylinder(at + new Vector3(0f, -0.035f, 0f), 0.07f, 0.1f, 8, 1f);
             }
+        }
+
+        // With no planked, decked side to stand at, as when the hull under it is taken down, the pair stands on the
+        // slipway as one bench with both oars laid on it, so it can still be seen and taken down.
+        private static void Stowed(PartGeometry g, MeshData wood, MeshData dark, float z) {
+            const float half = 0.7f, seat = 0.45f, oar = 1.5f;
+            PartBuilder.Board(wood, new Vector3(-half, seat - 0.03f, z), new Vector3(half, seat - 0.03f, z), BenchDepth, 0.06f);
+            foreach (float s in Sides) {
+                dark.Beam(new Vector3(s * (half - 0.12f), 0f, z), new Vector3(s * (half - 0.12f), seat - 0.06f, z), Vector3.forward, 0.09f, BenchDepth - 0.06f);
+                Vector3 handle = new Vector3(s * 0.25f, seat + 0.03f, z + oar);
+                Vector3 neck = new Vector3(s * 0.25f, seat + 0.03f, z - oar + 0.7f);
+                dark.Rod(handle, neck, 0.035f, 7, 1f);
+                dark.Beam(neck, neck - Vector3.forward * 0.7f, Vector3.up, 0.18f, 0.03f);
+            }
+            g.Box(new Vector3(0f, (seat + 0.08f) * 0.5f, z), new Vector3(half * 2f, seat + 0.08f, oar * 2f), Quaternion.identity);
         }
 
         private static readonly Dictionary<(int, int), Mesh> shared = new Dictionary<(int, int), Mesh>();

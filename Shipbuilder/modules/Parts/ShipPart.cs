@@ -10,7 +10,7 @@ namespace Shipbuilder.modules.Parts {
     // side of it), so the slipway it stands on rebuilds its meshes and colliders whenever the ship changes.
     // Looking at any piece of a ship on a slipway shows the slipway's stats and launches from there; a barrel
     // or crate opens as the chest it is, on a slipway or on land, a shield row changes its shields' look, a sail or
-    // the mast it hangs on changes the sail's, and a ladder climbs aboard.
+    // the mast it hangs on changes the sail's, a lantern when it is lit, and a ladder climbs aboard.
     internal sealed class ShipPart : MonoBehaviour, Hoverable, Interactable {
         internal static readonly List<ShipPart> Instances = new List<ShipPart>();
         internal const string LookKey = "sb_look";
@@ -202,6 +202,9 @@ namespace Shipbuilder.modules.Parts {
             if (live && Slipway != null && climb != null) {
                 return Slipway.HoverText(false) + Localization.instance.Localize(Ladders.HoverText(InReach(Player.m_localPlayer)));
             }
+            if (live && Slipway != null && Def.Role == PartRole.Lantern) {
+                return Slipway.HoverText(false) + Localization.instance.Localize(Lamps.HoverText(Lamps.Of(Look)));
+            }
             return live && Slipway != null ? Slipway.GetHoverText() : "";
         }
 
@@ -224,6 +227,13 @@ namespace Shipbuilder.modules.Parts {
                     return false;
                 }
                 Ladders.Climb(user, transform.TransformPoint(c.Deck), transform.TransformDirection(c.Facing));
+                return true;
+            }
+            if (live && Slipway != null && Def.Role == PartRole.Lantern) {
+                if (hold || alt || PrivateArea.CheckAccess(transform.position) == false) {
+                    return false;
+                }
+                SetLook(Lamps.Next(Look));
                 return true;
             }
             return live && Slipway != null && Slipway.Interact(user, hold, alt);

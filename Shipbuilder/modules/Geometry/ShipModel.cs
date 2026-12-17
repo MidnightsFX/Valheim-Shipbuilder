@@ -299,6 +299,12 @@ namespace Shipbuilder.modules.Geometry {
 
         public bool DeckCovers(float z) => Of(PartRole.Deck).Any(d => z >= d.ZMin - 0.01f && z <= d.ZMax + 0.01f);
 
+        // The side rail at z, if one runs there: past the keel's ends a rail at that end runs on round the bow or stern.
+        public PartRecord RailAt(float z) {
+            float at = z > KeelMax && Bow != null ? KeelMax : z < KeelMin && Stern != null ? KeelMin : z;
+            return Of(PartRole.Rail).FirstOrDefault(r => at >= r.ZMin - 0.01f && at <= r.ZMax + 0.01f);
+        }
+
         // Half the width of the open floor, between the ledges and their benches where there are any.
         public float FloorHalfWidth(float z) {
             Vector2[] ring = new Vector2[HullMath.SectionPoints];

@@ -29,7 +29,9 @@ namespace Shipbuilder.modules.Ships {
         internal readonly List<(List<ShieldSpot> spots, int look, int level)> LooseShields;
         internal readonly List<BoxShape> Boxes = new List<BoxShape>();
         internal readonly List<BoxShape> Stores = new List<BoxShape>();
+        // Mist lights; lanterns, which a player switches, are in Lamps with their flames and how they were set.
         internal readonly List<LightPoint> Lights = new List<LightPoint>();
+        internal readonly List<(LightPoint light, Part flame, int look, string name)> Lamps = new List<(LightPoint, Part, int, string)>();
         internal readonly List<ClimbSpot> Climbs = new List<ClimbSpot>();
         internal readonly List<TurretSpot> Turrets = new List<TurretSpot>();
         internal readonly CatapultSpot? Catapult;
@@ -73,7 +75,7 @@ namespace Shipbuilder.modules.Ships {
             foreach ((int _, Color _, List<OarSpot> _, Mesh mesh) in Oars) {
                 Object.Destroy(mesh);
             }
-            foreach (Part part in Ramps.SelectMany(r => r.leaves).SelectMany(l => l)) {
+            foreach (Part part in Ramps.SelectMany(r => r.leaves).SelectMany(l => l).Concat(Lamps.Select(l => l.flame))) {
                 Object.Destroy(part.Mesh);
             }
         }
@@ -88,7 +90,16 @@ namespace Shipbuilder.modules.Ships {
                     Sails.Add((part, g));
                     continue;
                 }
-                Lights.AddRange(g.Lights);
+                bool lantern = part.Def.Role == PartRole.Lantern && g.Lights.Count > 0;
+                if (lantern) {
+                    // Each lantern keeps its own flame, as each is switched on its own.
+                    MeshData flame = g.Meshes.TryGetValue(MatKind.Flame, out MeshData f) ? f : new MeshData();
+                    Mesh mesh = flame.ToMesh("sb_ship_Flame");
+                    mesh.UploadMeshData(true);
+                    Lamps.Add((g.Lights[0], new Part { Mesh = mesh, Kind = MatKind.Flame, Color = g.Tint(MatKind.Flame), Level = g.Level, Light = true }, part.Look, part.Def.NameToken));
+                } else {
+                    Lights.AddRange(g.Lights);
+                }
                 if (g.Shields.Count > 0) {
                     rows.Add((g.Shields, g.Look, part.Def.TierLevel));
                 }
@@ -116,7 +127,7 @@ namespace Shipbuilder.modules.Ships {
                 if (g.Hitch is Vector3 hitch) {
                     Hitches.Add((hitch, g.Boxes[0]));
                 }
-                foreach (KeyValuePair<MatKind, MeshData> pair in g.Meshes.Where(m => m.Value.Empty == false)) {
+                foreach (KeyValuePair<MatKind, MeshData> pair in g.Meshes.Where(m => m.Value.Empty == false && (lantern == false || m.Key != MatKind.Flame))) {
                     (MatKind, Color32, int, bool) key = (pair.Key, g.Tint(pair.Key), g.Level, part.Def.IsLight);
                     if (combined.TryGetValue(key, out MeshData into) == false) {
                         into = new MeshData();
